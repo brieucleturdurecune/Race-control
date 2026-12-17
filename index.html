@@ -10,14 +10,14 @@ h1{font-size:32px;letter-spacing:-.5px;margin-bottom:18px}h2{font-size:19px;marg
 .c{background:#151518;border:1px solid #26262b;border-radius:20px;padding:16px;margin-bottom:10px}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g .c{margin:0}
 .big{font:600 28px ui-rounded,-apple-system;font-variant-numeric:tabular-nums}
-.m{color:#8e8e93;font-size:13px}.cy{color:#0aaeff}.pk{color:#ff3b7f}.mg{color:#c84bf0}.ok{color:#34c759}
+.m{color:#8e8e93;font-size:13px}.cy{color:#0aaeff}.pk{color:#ff3b7f}.mg{color:#c84bf0}.ok{color:#34c759}.wa{color:#ff9f0a}
 .on{background:#0aaeff!important;color:#000!important;border-color:#0aaeff}.on .m{color:#023}
 button,input,select,textarea{font:inherit;color:#fff;background:#222227;border:1px solid #303036;border-radius:14px;padding:11px 14px}
 input,select,textarea{width:100%;margin-bottom:8px;font-size:16px}button{font-weight:600}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .list .row{padding:11px 0;border-bottom:1px solid #26262b}
 .chips{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}.chips button{white-space:nowrap;border-radius:30px}
-nav{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:496px;margin:auto;display:flex;background:#2c2c30b3;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #ffffff22;border-radius:40px;padding:5px}
+nav{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:496px;margin:auto;display:flex;background:#2c2c30b3;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #ffffff22;border-radius:40px;padding:5px;z-index:8}
 nav button{flex:1;background:none;border:0;border-radius:32px;padding:7px 0;font-size:10px}nav b{display:block;font-size:18px}
 nav .a{background:#ffffff1f;color:#ff3b7f}
 body.home{height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
@@ -26,22 +26,29 @@ body.home{height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;f
 .choice b{display:block}.choice .m{display:block;font-weight:400}
 svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.choice svg{color:#0aaeff}
 nav svg{display:block;margin:0 auto 2px}
+.notif{border-color:#ff9f0a;background:#231b0e}
+.chatBox{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.msg{background:#222227;border:1px solid #303036;border-radius:14px;padding:10px 12px}
+.msg.me{background:#0b2b40;border-color:#0aaeff55}
 #pv{position:fixed;inset:0;z-index:40;background:#fff;color:#000;overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 40px}
 #pv table{width:100%;border-collapse:collapse;margin:6px 0 18px;font-size:13px}#pv th,#pv td{border-bottom:1px solid #ccc;padding:5px 6px;text-align:left}#pv h2{margin:14px 0 4px;font-size:16px}#pv button{background:#eee;color:#000;border-color:#ccc}
 @media print{body>*:not(#pv){display:none!important}body{background:#fff!important;padding:0!important}#pv{position:static;overflow:visible;padding:0}.np{display:none!important}}
 </style></head><body><main id="app"></main><nav id="nav"></nav>
 <script>
 const FB_URL='https://race-control-f818a-default-rtdb.europe-west1.firebasedatabase.app';
-const P=['M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','M12 8v5l3 2M9 2h6M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16','M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M2 21c0-8 14-8 14 0M17 5a3 3 0 0 1 0 6M18 15c3 1 4 3 4 6','M4 5h16v15H4zM4 10h16M8 3v4M16 3v4','M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6','M4 6h16M4 12h16M4 18h16','M3 11l9-8 9 8v10H3z','M12 3l3 6 6 1-4.500 4 1 7-5.500-3-5.500 3 1-7L3 10l6-1z'];
+const P=['M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','M12 8v5l3 2M9 2h6M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16','M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M2 21c0-8 14-8 14 0M17 5a3 3 0 0 1 0 6M18 15c3 1 4 3 4 6','M4 5h16v15H4zM4 10h16M8 3v4M16 3v4','M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6','M4 6h16M4 12h16M4 18h16','M3 11l9-8 9 8v10H3z','M12 3l3 6 6 1-4.500 4 1 7-5.500-3-5.500 3 1-7L3 10l6-1z','M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'];
 const icon=i=>`<svg viewBox="0 0 24 24"><path d="${P[i]}"/></svg>`;
-const K='racecontrol.v2',$=s=>document.querySelector(s);
+const K='racecontrol.v3',$=s=>document.querySelector(s);
 const genCode=()=>{const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s};
-let D={ev:[],p:[],fav:[],role:null,orgReady:false,room:'',sync:true},tab=0,race=null,filt='Tous',q='',syncStatus='Prêt',lastRemote='';
+const devId=()=>localStorage.getItem('racecontrol_dev')||(localStorage.setItem('racecontrol_dev','dev_'+Math.random().toString(36).slice(2,9)),localStorage.getItem('racecontrol_dev'));
+
+let D={ev:[],p:[],fav:[],role:null,orgReady:false,isCreator:false,orgName:'Orga',room:'',sync:true,chat:[]},tab=0,race=null,filt='Tous',q='',syncStatus='Prêt',lastRemote='',lastChatSig='',pendingReq=null,joinPoll=null;
 try{D=Object.assign(D,JSON.parse(localStorage.getItem(K)))}catch(e){}
+
 const roomKey=()=>'racecontrol_room_'+(D.room||'').replace(/[^a-zA-Z0-9_-]/g,'_');
 const save=(fromRemote=false)=>{
  try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('Sauvegarde impossible')}
- if(!fromRemote&&D.sync&&D.room)pushRemote();
+ if(!fromRemote&&D.sync&&D.room&&(D.role!=='o'||D.orgReady))pushRemote();
 };
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -52,6 +59,7 @@ D.ev.forEach(e=>{if(!Array.isArray(e.races)||!e.races.length)e.races=[newRace(e.
 const cpList=r=>(r.cps??'CP1, CP2').split(',').map(x=>x.trim()).filter(Boolean);
 const open_=(id,i)=>{race=id;filt='Tous';go(i)};
 const parts=id=>D.p.filter(p=>p.race===id);
+
 function startOf(p){
  const found=RE(p.race);
  const r=found?.r,e=found?.e;
@@ -86,7 +94,19 @@ function events(org){const today=new Date().toLocaleDateString('sv');
  const l=D.ev.filter(e=>((e.name||'')+(e.place||'')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
  return l.map(e=>`<div class="c"><div class="m ${e.date===today?'pk':e.date>today?'cy':''}">${e.date===today?'En direct':e.date>today?'À venir':'Terminée'}</div><h2 style="margin:4px 0">${h(e.name)}</h2><div class="m">${h(e.date)} · ${h(e.place)} · ${h(e.disc)}</div><div class="list">${(e.races||[]).map(r=>`<div class="row"><div>${h(r.name)}<div class="m">${h(r.time)} · ${r.mode==='mass'?'Mass start':'Départ décalé '+h(r.int)+' s'}</div></div></div><div class="chips" style="margin-top:8px">${(org?[['Participants',2],['Départ et chrono',1]]:[['Suivre en direct',1],['Classement',2]]).map(([l,i])=>`<button class="${i===1?'on':''}" onclick="open_('${r.id}',${i})">${l}</button>`).join('')}${org?`<button onclick="raceForm('${e.id}','${r.id}')">Réglages</button>`:''}</div>`).join('')}</div>${org?`<div class="chips" style="margin:10px 0 0"><button onclick="raceForm('${e.id}')">+ Course</button><button onclick="evForm('${e.id}')">Modifier</button><button class="pk" onclick="delEv('${e.id}')">Supprimer</button></div>`:''}</div>`).join('')||empty('Aucun événement.')}
 const search=()=>`<input placeholder="Rechercher" value="${h(q)}" onchange="q=this.value;draw()">`;
-const orgCodeCard=()=>`<div class="c"><div class="m">Code secret de la course · <span class="${syncStatus.startsWith('Erreur')?'pk':'ok'}">${h(syncStatus)}</span></div><div class="big cy" style="margin:6px 0">${h(D.room||'—')}</div><div class="m" style="margin-bottom:10px">Donnez ce code aux autres organisateurs pour qu’ils puissent rejoindre et chronométrer cette course.</div><div class="chips" style="margin-bottom:0"><button class="on" onclick="copyCode()">Copier le code</button><button onclick="pullRemote(true)">Actualiser</button></div></div>`;
+
+const orgCodeCard=()=>`<div class="c"><div class="m">Code secret de la course ${D.isCreator?'· <span class="cy">Créateur</span>':'· <span class="ok">Autorisé</span>'} · <span class="${syncStatus.startsWith('Erreur')?'pk':'ok'}">${h(syncStatus)}</span></div><div class="big cy" style="margin:6px 0">${h(D.room||'—')}</div><div class="m" style="margin-bottom:10px">Partagez ce code aux autres organisateurs. Vous recevrez une demande à valider lorsqu’un organisateur rejoint.</div><div class="chips" style="margin-bottom:0"><button class="on" onclick="copyCode()">Copier le code</button><button onclick="pullRemote(true)">Actualiser</button></div></div>`;
+
+const creatorNotifCard=()=>{
+ if(!D.isCreator||!pendingReq)return'';
+ return `<div class="c notif"><div class="m wa">Notification d’accès organisateur</div><div style="margin:6px 0"><b>${h(pendingReq.name||'Un organisateur')}</b> demande l’autorisation de rejoindre la course <b>${h(D.room)}</b>.</div><div class="chips" style="margin-bottom:0"><button class="on" onclick="decideJoin('${h(pendingReq.id)}',true)">Autoriser</button><button class="pk" onclick="decideJoin('${h(pendingReq.id)}',false)">Refuser</button></div></div>`;
+};
+
+const chatView=()=>{
+ const msgs=Array.isArray(D.chat)?D.chat:[];
+ return `<div class="c"><div class="m" style="margin-bottom:8px">Chat de la course ${D.room?'<b>'+h(D.room)+'</b>':''}</div><div class="chatBox" id="chatBox">${msgs.length?msgs.map(m=>`<div class="msg ${m.senderId===devId()?'me':''}"><div class="m"><b>${h(m.author||'Orga')}</b> · ${clock(m.t)}</div><div style="margin-top:3px">${h(m.text)}</div></div>`).join(''):'<div class="m">Aucun message pour l’instant.</div>'}</div><form id="chatForm" class="row" style="gap:8px"><input id="chatInp" placeholder="Écrire un message..." style="margin:0;flex:1"><button class="on" type="submit">Envoyer</button></form></div>`;
+};
+
 function draw(){
  const org=D.role==='o';
  if(!RE(race))race=races()[0]?.r.id;
@@ -100,20 +120,20 @@ function draw(){
   $('#nav').style.display='none';
   $('#app').innerHTML=`<h1>Espace<br>Organisateur</h1><p class="m">Créez une nouvelle course avec un code secret unique ou rejoignez une course existante.</p>
   <button class="choice" onclick="createOrgCourse()">${icon(1)}<span><b>Créer une course</b><span class="m">Génère un code secret aléatoire pour votre course.</span></span></button>
-  <button class="choice" onclick="joinOrgCourse()">${icon(2)}<span><b>Rejoindre une course</b><span class="m">Entrez le code secret fourni à la création de la course.</span></span></button>
+  <button class="choice" onclick="joinOrgCourse()">${icon(2)}<span><b>Rejoindre une course</b><span class="m">Demande l’autorisation au créateur avec le code secret.</span></span></button>
   <button style="margin-top:16px;width:100%" onclick="setRole(null)">Retour</button>`;
   return;
  }
- const N=org?[[0,'Dashboard'],[1,'Live'],[2,'Participants'],[3,'Events'],[5,'Settings']]:[[6,'Accueil'],[1,'Live'],[5,'Résultats'],[3,'Événements'],[7,'Favoris']];
+ const N=org?[[0,'Dashboard'],[1,'Live'],[2,'Participants'],[8,'Chat'],[5,'Settings']]:[[6,'Accueil'],[1,'Live'],[5,'Résultats'],[3,'Événements'],[7,'Favoris']];
  $('#nav').style.display='flex';$('#nav').innerHTML=N.map((n,i)=>`<button class="${i===tab?'a':''}" onclick="go(${i})">${icon(n[0])}${n[1]}</button>`).join('');
  const none=!race&&(org?tab===1||tab===2:tab===1||tab===2);let b='';
  if(none)b=empty('Aucune course. Créez d’abord un événement et une course.');
  else if(org){
-  if(tab===0)b=orgCodeCard()+stats()+`<h2>Compétitions</h2>${D.ev.length?events(true):'<button class="on" onclick="evForm()">Créer une compétition</button>'}<h2>Derniers passages</h2>${history(D.p)}`;
-  if(tab===1){const{r}=RE(race);b=picker()+`${startCard(r)}<div class="c"><div class="m">Temps de course</div><div class="big cy" style="font-size:44px" ${r.go?'data-s="'+r.go+'"':''}>00:00:00.0</div><button class="on" style="width:100%" onclick="start()">${r.go?'Relancer le départ':'Lancer le départ'}</button></div><input id="bib" inputmode="numeric" placeholder="Numéro de dossard (Entrée = Arrivée)" style="font-size:24px;text-align:center"><div class="g">${cpList(r).map((c,i)=>`<button style="background:#c818e8" onclick="mark(0,${i})">${h(c)}</button>`).join('')}<button style="background:#ff3b7f" onclick="mark(1)">Arrivée</button></div><br><button onclick="editCps()">Modifier les points de passage</button><h2>Passages</h2>${history(parts(race),true)}<h2>Classement</h2>${ranking()}<button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button>`}
-  if(tab===2)b=picker()+`<div class="chips"><button class="on" onclick="pForm()">+ Ajouter</button><button onclick="imp()">Importer</button><button onclick="editCats()">Catégories</button></div><div class="c list">${parts(race).sort((a,b)=>a.bib-b.bib).map(p=>line(p,null,`<span class="m">${clock(startOf(p))}</span>`)).join('')||'<span class="m">Aucun participant.</span>'}</div>`;
-  if(tab===3)b=`<button class="on" onclick="evForm()">+ Créer une compétition</button><br><br>${search()}${events(true)}`;
-  if(tab===4)b=orgCodeCard()+`<div class="c">${picker()}<button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button></div><div class="c"><button onclick="D.mute=!D.mute;save();draw()">Bip et vibration : ${D.mute?'désactivés':'activés'}</button></div><div class="c"><button onclick="leaveOrgCourse()">Quitter ou changer de course</button></div><div class="c"><button onclick="setRole(null)">Changer de profil</button></div>`;
+  if(tab===0)b=creatorNotifCard()+orgCodeCard()+stats()+`<h2>Compétitions</h2>${D.ev.length?events(true):'<button class="on" onclick="evForm()">Créer une compétition</button>'}<h2>Derniers passages</h2>${history(D.p)}`;
+  if(tab===1){const{r}=RE(race);b=creatorNotifCard()+picker()+`${startCard(r)}<div class="c"><div class="m">Temps de course</div><div class="big cy" style="font-size:44px" ${r.go?'data-s="'+r.go+'"':''}>00:00:00.0</div><button class="on" style="width:100%" onclick="start()">${r.go?'Relancer le départ':'Lancer le départ'}</button></div><input id="bib" inputmode="numeric" placeholder="Numéro de dossard (Entrée = Arrivée)" style="font-size:24px;text-align:center"><div class="g">${cpList(r).map((c,i)=>`<button style="background:#c818e8" onclick="mark(0,${i})">${h(c)}</button>`).join('')}<button style="background:#ff3b7f" onclick="mark(1)">Arrivée</button></div><br><button onclick="editCps()">Modifier les points de passage</button><h2>Passages</h2>${history(parts(race),true)}<h2>Classement</h2>${ranking()}<button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button>`}
+  if(tab===2)b=creatorNotifCard()+picker()+`<div class="chips"><button class="on" onclick="pForm()">+ Ajouter</button><button onclick="imp()">Importer</button><button onclick="editCats()">Catégories</button></div><div class="c list">${parts(race).sort((a,b)=>a.bib-b.bib).map(p=>line(p,null,`<span class="m">${clock(startOf(p))}</span>`)).join('')||'<span class="m">Aucun participant.</span>'}</div>`;
+  if(tab===3)b=creatorNotifCard()+chatView();
+  if(tab===4)b=creatorNotifCard()+orgCodeCard()+`<div class="c">${picker()}<button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button></div><div class="c"><button onclick="D.mute=!D.mute;save();draw()">Bip et vibration : ${D.mute?'désactivés':'activés'}</button></div><div class="c"><button onclick="leaveOrgCourse()">Quitter ou changer de course</button></div><div class="c"><button onclick="setRole(null)">Changer de profil</button></div>`;
  }else{
   if(tab===0)b=search()+events()+`<button onclick="setRole(null)">Changer de profil</button>`;
   if(tab===1)b=picker()+`<div class="c list">${parts(race).map(p=>line(p)).join('')||'<span class="m">Aucun participant.</span>'}</div><h2>Derniers passages</h2>${history(parts(race))}`;
@@ -124,56 +144,130 @@ function draw(){
  $('#app').innerHTML=`<h1>${N[tab][1]}</h1>`+b;
  const bibEl=$('#bib');
  if(bibEl)bibEl.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();mark(1)}};
+ const cf=$('#chatForm');
+ if(cf)cf.onsubmit=e=>{e.preventDefault();sendChat($('#chatInp').value)};
+ const cb=$('#chatBox');
+ if(cb)cb.scrollTop=cb.scrollHeight;
 }
+
 function createOrgCourse(){
- const code=genCode();
- D.room=code;
- D.orgReady=true;
- D.ev=[];
- D.p=[];
- lastRemote='';
- race=null;
- tab=0;
- save();
- draw();
- evForm();
+ modal(`<h2>Créer une course</h2><p class="m" style="margin-bottom:10px">Votre nom d’organisateur sera visible dans le chat et lors des demandes d’accès :</p><form id="cf"><input id="orgCreatorName" value="${h(D.orgName||'Organisateur')}" placeholder="Votre nom" required><button class="on" style="width:100%">Générer le code et créer</button></form><br>`);
+ $('#cf').onsubmit=e=>{
+  e.preventDefault();
+  const code=genCode();
+  D.orgName=($('#orgCreatorName').value||'').trim()||'Organisateur';
+  D.room=code;
+  D.isCreator=true;
+  D.orgReady=true;
+  D.ev=[];
+  D.p=[];
+  D.chat=[{id:uid(),senderId:devId(),author:D.orgName,text:'Course créée (code '+code+').',t:Date.now()}];
+  lastRemote='';
+  lastChatSig='';
+  pendingReq=null;
+  race=null;
+  tab=0;
+  save();
+  draw();
+  evForm();
+ };
 }
+
 function joinOrgCourse(){
- modal(`<h2>Rejoindre une course</h2><p class="m" style="margin-bottom:10px">Entrez le code secret généré lors de la création de la course :</p><form id="jf"><input id="joinCode" placeholder="Ex. A8K9P2" style="text-transform:uppercase;font-size:22px;text-align:center;letter-spacing:2px" required><button class="on" style="width:100%">Rejoindre</button></form><br>`);
+ if(joinPoll){clearInterval(joinPoll);joinPoll=null}
+ modal(`<h2>Rejoindre une course</h2><p class="m" style="margin-bottom:10px">Entrez le code secret de la course. Le créateur recevra une notification pour valider votre accès.</p><form id="jf"><input id="joinName" value="${h(D.orgName||'')}" placeholder="Votre prénom ou nom" required><input id="joinCode" placeholder="Code secret (ex. A8K9P2)" style="text-transform:uppercase;font-size:22px;text-align:center;letter-spacing:2px" required><div id="joinWait" class="m" style="margin-bottom:8px"></div><button class="on" id="joinBtn" style="width:100%">Demander l’accès</button></form><br>`);
  $('#jf').onsubmit=async e=>{
   e.preventDefault();
+  const name=($('#joinName').value||'').trim()||'Organisateur';
   const code=($('#joinCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'');
   if(!code)return alert('Veuillez entrer un code valide.');
+  const rk='racecontrol_room_'+code;
+  const reqId=devId()+'_'+Date.now().toString(36);
   try{
-   const res=await fetch(`${FB_URL}/rooms/${encodeURIComponent('racecontrol_room_'+code)}.json`,{cache:'no-store'});
-   const data=await res.json();
-   if(!data)return alert('Aucune course trouvée avec ce code.');
-   D.room=code;
-   D.orgReady=true;
-   D.ev=Array.isArray(data.ev)?data.ev:[];
-   D.p=Array.isArray(data.p)?data.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})):[];
-   lastRemote=JSON.stringify({ev:D.ev,p:D.p,updatedAt:data.updatedAt||0});
-   race=races()[0]?.r.id||null;
-   tab=0;
-   save(true);
-   close_();
-   draw();
+   const check=await fetch(`${FB_URL}/rooms/${encodeURIComponent(rk)}.json`,{cache:'no-store'});
+   const roomData=await check.json();
+   if(!roomData)return alert('Aucune course trouvée avec ce code.');
+   D.orgName=name;
+   const reqObj={id:reqId,senderId:devId(),name,status:'pending',t:Date.now()};
+   await fetch(`${FB_URL}/rooms/${encodeURIComponent(rk)}/joinRequests/${encodeURIComponent(reqId)}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(reqObj)});
+   $('#joinBtn').disabled=true;
+   $('#joinWait').innerHTML='<span class="wa">Demande envoyée au créateur... En attente de son autorisation.</span>';
+   joinPoll=setInterval(async()=>{
+    try{
+     const rRes=await fetch(`${FB_URL}/rooms/${encodeURIComponent(rk)}/joinRequests/${encodeURIComponent(reqId)}.json`,{cache:'no-store'});
+     const st=await rRes.json();
+     if(!st)return;
+     if(st.status==='approved'){
+      clearInterval(joinPoll);joinPoll=null;
+      const latestRes=await fetch(`${FB_URL}/rooms/${encodeURIComponent(rk)}.json`,{cache:'no-store'});
+      const latest=await latestRes.json()||{};
+      D.room=code;
+      D.isCreator=false;
+      D.orgReady=true;
+      D.ev=Array.isArray(latest.ev)?latest.ev:[];
+      D.p=Array.isArray(latest.p)?latest.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})):[];
+      D.chat=Array.isArray(latest.chat)?latest.chat:[...(D.chat||[]),{id:uid(),senderId:devId(),author:'Système',text:name+' a rejoint la course.',t:Date.now()}];
+      lastRemote=JSON.stringify({ev:D.ev,p:D.p,updatedAt:latest.updatedAt||0});
+      lastChatSig=JSON.stringify(D.chat);
+      race=races()[0]?.r.id||null;
+      tab=0;
+      save();
+      close_();
+      draw();
+     }else if(st.status==='rejected'){
+      clearInterval(joinPoll);joinPoll=null;
+      $('#joinBtn').disabled=false;
+      $('#joinWait').innerHTML='<span class="pk">Accès refusé par le créateur de la course.</span>';
+     }
+    }catch(_){}
+   },1500);
   }catch(err){
-   alert('Impossible de vérifier le code (erreur réseau).');
+   alert('Impossible de contacter la course (erreur réseau).');
   }
  };
 }
+
+async function decideJoin(reqId,allowed){
+ if(!D.isCreator||!D.room||!reqId)return;
+ try{
+  await fetch(`${FB_URL}/rooms/${encodeURIComponent(roomKey())}/joinRequests/${encodeURIComponent(reqId)}/status.json`,{
+   method:'PUT',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(allowed?'approved':'rejected')
+  });
+  if(allowed&&pendingReq){
+   D.chat=[...(D.chat||[]),{id:uid(),senderId:devId(),author:'Système',text:(pendingReq.name||'Organisateur')+' a été autorisé à rejoindre.',t:Date.now()}];
+   save();
+  }
+  pendingReq=null;
+  draw();
+ }catch(e){alert('Erreur lors de la mise à jour de l’autorisation.')}
+}
+
+function sendChat(txt){
+ const t=(txt||'').trim();
+ if(!t)return;
+ D.chat=[...(D.chat||[]),{id:uid(),senderId:devId(),author:D.orgName||'Organisateur',text:t,t:Date.now()}].slice(-120);
+ save();
+ draw();
+}
+
 function leaveOrgCourse(){
+ if(joinPoll){clearInterval(joinPoll);joinPoll=null}
  D.orgReady=false;
+ D.isCreator=false;
+ pendingReq=null;
  tab=0;
  save(true);
  draw();
 }
+
 function copyCode(){
  if(!D.room)return;
  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(D.room).then(()=>alert('Code copié : '+D.room)).catch(()=>alert('Code : '+D.room))}
  else alert('Code : '+D.room);
 }
+
 const catList=r=>(r.cats||'').split(',').map(x=>x.trim()).filter(Boolean);
 const regCat=c=>{const r=RE(race)?.r;if(!r)return;c=(c||'').replace(/,/g,' ').trim();if(c&&!catList(r).includes(c))r.cats=[...catList(r),c].join(', ')};
 const catRow=(n='')=>`<div class="row cat" style="align-items:flex-start"><input data-old="${h(n)}" value="${h(n)}" placeholder="Nom de la catégorie"><button onclick="this.parentNode.remove()">Retirer</button></div>`;
@@ -184,8 +278,9 @@ function saveCats(){const r=RE(race).r,l=[...document.querySelectorAll('.cat inp
  if(bad.length)return alert('Impossible de retirer « '+bad.join(', ')+' » : des participants y sont encore rattachés.');
  parts(race).forEach(p=>{if(map.has(p.cat))p.cat=map.get(p.cat)});r.cats=names.join(', ');save();close_();draw()}
 function setRole(r){
+ if(joinPoll){clearInterval(joinPoll);joinPoll=null}
  D.role=r;
- if(r!=='o')D.orgReady=false;
+ if(r!=='o'){D.orgReady=false;D.isCreator=false;pendingReq=null}
  tab=0;q='';
  save(true);
  draw();
@@ -284,28 +379,38 @@ async function pushRemote(){
  if(!D.sync||!D.room||!FB_URL.startsWith('https://'))return;
  try{
   syncStatus='Envoi...';
-  const payload={ev:D.ev||[],p:(D.p||[]).map(x=>({...x,pass:x.pass||[]})),updatedAt:Date.now()};
-  const res=await fetch(fbEndpoint(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const payload={ev:D.ev||[],p:(D.p||[]).map(x=>({...x,pass:x.pass||[]})),chat:Array.isArray(D.chat)?D.chat:[],updatedAt:Date.now()};
+  const res=await fetch(`${FB_URL}/rooms/${encodeURIComponent(roomKey())}/state.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!res.ok)throw new Error('HTTP '+res.status);
-  lastRemote=JSON.stringify(payload);
+  lastRemote=JSON.stringify({ev:payload.ev,p:payload.p,updatedAt:payload.updatedAt});
+  lastChatSig=JSON.stringify(payload.chat);
   syncStatus='Synchronisé';
  }catch(err){syncStatus='Erreur réseau';}
 }
 async function pullRemote(manual=false){
  if(D.role==='s'){return pullPublicCatalog()}
- if(!D.sync||!D.room||!FB_URL.startsWith('https://'))return;
+ if(!D.sync||!D.room||(D.role==='o'&&!D.orgReady)||!FB_URL.startsWith('https://'))return;
  try{
-  const res=await fetch(fbEndpoint(),{cache:'no-store'});
+  const res=await fetch(`${FB_URL}/rooms/${encodeURIComponent(roomKey())}.json`,{cache:'no-store'});
   if(!res.ok)throw new Error('HTTP '+res.status);
-  const data=await res.json();
-  if(!data){syncStatus='En attente de données';if(manual)draw();return}
-  const clean={ev:Array.isArray(data.ev)?data.ev:[],p:Array.isArray(data.p)?data.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})):[],updatedAt:data.updatedAt||0};
+  const room=await res.json();
+  if(!room){syncStatus='En attente de données';if(manual)draw();return}
+  if(D.isCreator&&room.joinRequests&&typeof room.joinRequests==='object'){
+   const nextReq=Object.values(room.joinRequests).find(x=>x&&x.status==='pending');
+   pendingReq=nextReq||null;
+  }else{
+   pendingReq=null;
+  }
+  const st=room.state||{};
+  const clean={ev:Array.isArray(st.ev)?st.ev:[],p:Array.isArray(st.p)?st.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})):[],updatedAt:st.updatedAt||0};
+  const chatClean=Array.isArray(st.chat)?st.chat:[];
   const sig=JSON.stringify(clean);
-  if(sig!==lastRemote){
-   lastRemote=sig;
-   D.ev=clean.ev;
-   D.p=clean.p;
-   save(true);
+  const cSig=JSON.stringify(chatClean);
+  let changed=false;
+  if(sig!==lastRemote){lastRemote=sig;D.ev=clean.ev;D.p=clean.p;changed=true}
+  if(cSig!==lastChatSig){lastChatSig=cSig;D.chat=chatClean;changed=true}
+  if(changed){
+   try{localStorage.setItem(K,JSON.stringify(D))}catch(_){}
    syncStatus='À jour';
    draw();
   }else{
@@ -323,23 +428,25 @@ async function pullPublicCatalog(){
   if(!rooms||typeof rooms!=='object')return;
   const allEv=[],allP=[];
   Object.values(rooms).forEach(room=>{
-   if(room&&Array.isArray(room.ev))allEv.push(...room.ev);
-   if(room&&Array.isArray(room.p))allP.push(...room.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})));
+   const st=room?.state||room;
+   if(st&&Array.isArray(st.ev))allEv.push(...st.ev);
+   if(st&&Array.isArray(st.p))allP.push(...st.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})));
   });
   const sig=JSON.stringify({ev:allEv,p:allP});
   if(sig!==lastRemote){
    lastRemote=sig;
    D.ev=allEv;
    D.p=allP;
-   save(true);
+   try{localStorage.setItem(K,JSON.stringify(D))}catch(_){}
    draw();
   }
  }catch(err){}
 }
 
 setInterval(()=>document.querySelectorAll('[data-s]').forEach(e=>e.textContent=fmt(Date.now()-e.dataset.s)),100);
-setInterval(()=>{if(D.sync&&!document.hidden)pullRemote(false)},2500);
+setInterval(()=>{if(D.sync&&!document.hidden)pullRemote(false)},2000);
 addEventListener('storage',e=>{if(e.key===K){D=Object.assign(D,JSON.parse(e.newValue));draw()}});
 draw();
 pullRemote(false);
 </script></body></html>
+
