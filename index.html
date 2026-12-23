@@ -106,13 +106,13 @@ function draw(){
   <button style="margin-top:16px;width:100%" onclick="setRole(null)">Retour</button>`;
   return;
  }
- const N=org?[[0,'Dashboard'],[1,'Live'],[2,'Participants'],[3,'Events'],[8,'Chat'],[10,'Carte'],[5,'Settings']]:D.role==='c'?[[7,'Moi'],[5,'Résultats'],[10,'Carte'],[8,'Chat']]:[[6,'Accueil'],[1,'Live'],[5,'Résultats'],[3,'Événements'],[7,'Favoris'],[10,'Carte']];
+ const N=org?[[0,'Dashboard'],[1,'Live'],[2,'Participants'],[3,'Events'],[8,'Chat'],[10,'Carte'],[5,'Settings']]:D.role==='c'?[[7,'Moi'],[5,'Résultats'],[10,'Carte']]:[[6,'Accueil'],[1,'Live'],[5,'Résultats'],[3,'Événements'],[7,'Favoris'],[10,'Carte']];
  $('#nav').style.display='flex';$('#nav').innerHTML=N.map((n,i)=>`<button class="${i===tab?'a':''}" onclick="go(${i})">${icon(n[0])}${n[1]}</button>`).join('');
  const none=!race&&(org?tab===1||tab===2:tab===1||tab===2);let b='';
  if(none)b=empty('Aucune course. Créez d’abord un événement et une course.');
  else if(org){
   if(tab===0)b=(D.isCreator&&Object.values(MEM).some(m=>m.status==='pending')?membersCard():'')+orgCodeCard()+stats()+`<h2>Compétitions</h2>${D.ev.length?events(true):'<button class="on" onclick="evForm()">Créer une compétition</button>'}<h2>Derniers passages</h2>${history(D.p)}`;
-  if(tab===1){const{r}=RE(race);b=picker()+`${postCard(r)}${startCard(r)}<div class="c"><div class="m">Temps de course</div><div class="big cy" style="font-size:44px" ${r.go?'data-s="'+r.go+'"':''}>00:00:00.0</div><button class="on" style="width:100%" onclick="start()">${r.go?'Relancer le départ':'Lancer le départ'}</button></div><input id="bib" inputmode="numeric" placeholder="Numéro de dossard (Entrée = Arrivée)" style="font-size:24px;text-align:center"><div class="g">${cpList(r).map((c,i)=>`<button style="background:#c818e8" onpointerdown="event.preventDefault()" onclick="mark(0,${i})">${h(c)}</button>`).join('')}<button style="background:#ff3b7f" onpointerdown="event.preventDefault()" onclick="mark(1)">Arrivée</button></div><br><button onclick="editCps()">Modifier les points de passage</button><div id="liveData">${liveHTML()}</div><button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button>`}
+  if(tab===1){const{r}=RE(race);b=picker()+`${startCard(r)}<div class="c"><div class="m">Temps de course</div><div class="big cy" style="font-size:44px" ${r.go?'data-s="'+r.go+'"':''}>00:00:00.0</div><button class="on" style="width:100%" onclick="start()">${r.go?'Relancer le départ':'Lancer le départ'}</button></div><input id="bib" inputmode="numeric" placeholder="Numéro de dossard (Entrée = Arrivée)" style="font-size:24px;text-align:center"><div class="g">${cpList(r).map((c,i)=>`<button style="background:#c818e8" onpointerdown="event.preventDefault()" onclick="mark(0,${i})">${h(c)}</button>`).join('')}<button style="background:#ff3b7f" onpointerdown="event.preventDefault()" onclick="mark(1)">Arrivée</button></div><br><button onclick="editCps()">Modifier les points de passage</button><div id="liveData">${liveHTML()}</div><button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button>`}
   if(tab===2)b=picker()+`<div class="chips"><button class="on" onclick="pForm()">+ Ajouter</button><button onclick="imp()">Importer</button><button onclick="editCats()">Catégories</button></div><div class="c list">${parts(race).sort((a,b)=>a.bib-b.bib).map(p=>line(p,null,`<span class="m">${clock(startOf(p))}</span>`)).join('')||'<span class="m">Aucun participant.</span>'}</div>`;
   if(tab===3)b=`<button class="on" onclick="evForm()">+ Créer une compétition</button><br><br>${search()}${events(true)}`;
   if(tab===4)b=chatView();
@@ -122,7 +122,6 @@ function draw(){
   if(tab===0)b=meView();
   if(tab===1)b=picker()+ranking();
   if(tab===2)b=picker()+mapView();
-  if(tab===3)b=chatView();
  }else{
   if(tab===0)b=search()+events()+`<button onclick="setRole(null)">Changer de profil</button>`;
   if(tab===1)b=picker()+`<div class="c list">${parts(race).map(p=>line(p)).join('')||'<span class="m">Aucun participant.</span>'}</div><h2>Derniers passages</h2>${history(parts(race))}`;
@@ -211,12 +210,12 @@ const F=(n,l,v='',t='text')=>`<label class="m">${l}<input name="${n}" type="${t}
 function form(title,fields,ok){modal(`<h2>${title}</h2><form id="f">${fields}<button class="on">Enregistrer</button></form><br>`);$('#f').onsubmit=e=>{e.preventDefault();if(ok(Object.fromEntries(new FormData(e.target)))!==false){save();close_();draw()}}}
 function evForm(id){const e=D.ev.find(x=>x.id===id)||{};form('Compétition',F('name','Nom',e.name)+F('date','Date',e.date,'date')+F('place','Lieu',e.place)+F('disc','Discipline',e.disc)+(id?'':gpxField()),v=>{if(!v.name||!v.date){alert('Nom et date requis');return false}if(id)Object.assign(e,v);else{const r=newRace(v.name);if(gpxTmp)r.gpx=gpxTmp;D.ev.push({...v,id:uid(),races:[r]});race=r.id;tab=2}})}
 function raceForm(eid,id){const e=D.ev.find(x=>x.id===eid),r=e.races.find(x=>x.id===id)||{mode:'mass',int:30,gap:0,time:'09:00'};
- form('Course',F('name','Nom',r.name)+F('time','Heure de départ',r.time,'time')+`<select name="mode"><option value="mass">Mass start</option><option value="stag" ${r.mode==='stag'?'selected':''}>Départ décalé</option></select>`+F('int','Intervalle entre départs (s)',r.int,'number')+F('gap','Écart entre vagues (s)',r.gap,'number')+F('cats','Catégories (séparées par ,)',r.cats||'Senior, Master')+F('cps','Checkpoints (séparés par ,)',r.cps??'CP1, CP2')+gpxField(r),v=>{if(gpxTmp)v.gpx=gpxTmp;if(!v.name||!v.time){alert('Nom et heure requis');return false}v.int=+v.int;v.gap=+v.gap;id?Object.assign(r,v):e.races.push({...v,id:uid()})})}
+ form('Course',F('name','Nom',r.name)+F('time','Heure de départ',r.time,'time')+`<select name="mode"><option value="mass">Mass start</option><option value="stag" ${r.mode==='stag'?'selected':''}>Départ décalé</option></select>`+F('int','Intervalle entre départs (s)',r.int,'number')+F('gap','Écart entre vagues (s)',r.gap,'number')+F('cats','Catégories (séparées par ,)',r.cats||'Senior, Master')+F('cps','Checkpoints (séparés par ,)',r.cps??'CP1, CP2')+gpxField(r),v=>{if(gpxTmp)v.gpx=gpxTmp;if(!v.name||!v.time){alert('Nom et heure requis');return false}v.int=+v.int;v.gap=+v.gap;const ev=D.ev.find(x=>x.id===eid);id?Object.assign(ev.races.find(x=>x.id===id),v):ev.races.push({...v,id:uid()})})}
 function delEv(id){ask('Supprimer cette compétition et ses participants ?',()=>{const ids=D.ev.find(e=>e.id===id).races.map(r=>r.id);D.p=D.p.filter(p=>!ids.includes(p.race));D.ev=D.ev.filter(e=>e.id!==id);save();draw()})}
 function add(v){v.bib=String(v.bib).trim();if(!v.bib||!v.last||parts(race).some(p=>p.bib===v.bib&&p.id!==v.id))return false;
  regCat(v.cat);D.p.push({...v,id:uid(),race,wave:+v.wave||1,slot:Math.max(-1,...parts(race).map(p=>p.slot))+1,pass:[]});return true}
-function pForm(id,bd){const p=D.p.find(x=>x.id===id)||{sex:'H',wave:1,badge:bd},cats=catList(RE(race).r);
- form('Participant',F('bib','Dossard',p.bib)+F('first','Prénom',p.first)+F('last','Nom',p.last)+`<select name="sex">${['H','F'].map(s=>`<option ${p.sex===s?'selected':''}>${s}</option>`)}</select><label class="m">Catégorie (choisir ou taper une nouvelle)<input name="cat" list="cl" value="${h(p.cat||cats[0]||'')}"></label><datalist id="cl">${cats.map(c=>`<option value="${h(c)}">`).join('')}</datalist>`+F('wave','Vague',p.wave,'number')+F('start','Heure individuelle (facultatif)',p.start,'time')+F('badge','Badge NFC (code)',p.badge)+('NDEFReader'in window?'<button type="button" onclick="scanInto()">Scanner le badge</button><br><br>':''),v=>{v.badge=norm(v.badge);if(v.badge&&D.p.some(x=>x.badge===v.badge&&x.id!==id)){alert('Badge déjà attribué');return false}v.cat=(v.cat||'').replace(/,/g,' ').trim()||cats[0]||'Senior';regCat(v.cat);if(id){if(!v.bib||parts(race).some(x=>x.bib===v.bib&&x.id!==id)){alert('Dossard vide ou déjà pris');return false}v.wave=+v.wave||1;Object.assign(p,v)}else if(!add(v)){alert('Nom requis et dossard unique');return false}})}
+function pForm(id){const p=D.p.find(x=>x.id===id)||{sex:'H',wave:1},cats=catList(RE(race).r);
+ form('Participant',F('bib','Dossard',p.bib)+F('first','Prénom',p.first)+F('last','Nom',p.last)+`<select name="sex">${['H','F'].map(s=>`<option ${p.sex===s?'selected':''}>${s}</option>`)}</select><label class="m">Catégorie (choisir ou taper une nouvelle)<input name="cat" list="cl" value="${h(p.cat||cats[0]||'')}"></label><datalist id="cl">${cats.map(c=>`<option value="${h(c)}">`).join('')}</datalist>`+F('wave','Vague',p.wave,'number')+F('start','Heure individuelle (facultatif)',p.start,'time'),v=>{v.cat=(v.cat||'').replace(/,/g,' ').trim()||cats[0]||'Senior';regCat(v.cat);if(id){if(!v.bib||parts(race).some(x=>x.bib===v.bib&&x.id!==id)){alert('Dossard vide ou déjà pris');return false}v.wave=+v.wave||1;Object.assign(p,v)}else if(!add(v)){alert('Nom requis et dossard unique');return false}})}
 function imp(){form('Importer',`<p class="m">Une ligne par coureur :<br>dossard;prénom;nom;H/F;catégorie;vague;heure</p><textarea name="t" rows="8"></textarea>`,v=>{let n=0,x=0;v.t.split('\n').filter(l=>l.trim()).forEach(l=>{const[bib,first,last,sex='H',cat='Senior',wave=1,start='']=l.split(/[;\t]/).map(s=>s.trim());add({bib:bib||'',first,last,sex:sex.toUpperCase(),cat,wave,start})?n++:x++});alert(n+' importés, '+x+' rejetés')})}
 function start(){const{r}=RE(race);const d=r.mode==='stag'?'échelonné, '+r.int+' s entre coureurs':'mass start';
  const go=()=>{r.go=Date.now();save();draw()};
@@ -375,10 +374,11 @@ const cum=g=>g.reduce((a,p,i)=>(a.push(i?a[i-1]+km(g[i-1],p):0),a),[]);
 function progress(g,pos,prev){const c=cum(g),ok=g.map((p,i)=>i).filter(i=>km(g[i],pos)<.15);
  const i=ok.find(i=>c[i]>=(prev??0)-.05&&c[i]<=(prev??0)+1.5)??ok.find(i=>c[i]>(prev??0));
  if(i==null)return prev??0;let best=i;ok.forEach(j=>{if(Math.abs(c[j]-c[i])<.3&&km(g[j],pos)<km(g[best],pos))best=j});return Math.max(prev??0,c[best])}
-const gpxField=r=>{gpxTmp=null;return`<label class="m">Trace GPX (facultatif${r?.gpx?', déjà enregistrée':''})<input type="file" accept=".gpx" onchange="readGpx(this.files[0])"></label>`};
+const gpxField=r=>{gpxTmp=null;return`<label class="m">Trace GPX (facultatif${r?.gpx?', déjà enregistrée':''})<input type="file" onchange="readGpx(this.files[0])"></label><p class="m" id="gpxm"></p>`};
 async function readGpx(f){if(!f)return;const x=new DOMParser().parseFromString(await f.text(),'text/xml');let n=[...x.querySelectorAll('trkpt')];if(!n.length)n=[...x.querySelectorAll('rtept')];
- if(n.length<2)return alert('Aucune trace lisible dans ce fichier');const step=Math.max(1,Math.ceil(n.length/600));
- gpxTmp=n.filter((_,i)=>i%step===0||i===n.length-1).map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon')])}
+ if(n.length<2){alert('Aucune trace lisible dans ce fichier');return}const step=Math.max(1,Math.ceil(n.length/600));
+ gpxTmp=n.filter((_,i)=>i%step===0||i===n.length-1).map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon')]);
+ const m=$('#gpxm');if(m)m.textContent='Trace lue : '+cum(gpxTmp).pop().toFixed(2)+' km'}
 function running(){const g=RE(race)?.r.gpx,last=p=>p.pass[p.pass.length-1]?.t||0,d=p=>LOC[p.id]?.km||0;
  const l=parts(race).filter(p=>stat(p)==='En course').sort((a,b)=>g?d(b)-d(a):b.pass.length-a.pass.length||last(a)-last(b));
  return l.length?`<h2>En course (provisoire)</h2><div class="c list">${l.map((p,i)=>line(p,rank(race).length+i+1,g?d(p).toFixed(2)+' km':p.pass.length+' poste(s)')).join('')}</div>`:''}
@@ -386,7 +386,7 @@ function running(){const g=RE(race)?.r.gpx,last=p=>p.pass[p.pass.length-1]?.t||0
 const mapView=()=>`<div id="mapslot"></div><div class="m">Positions partagées par les coureurs.${RE(race)?.r.gpx?' Trace : '+cum(RE(race).r.gpx).pop().toFixed(2)+' km.':''}</div>`;
 function afterDraw(){const slot=$('#mapslot');if(!slot)return;if(!window.L){slot.innerHTML=empty('Carte indisponible hors connexion.');return}
  if(!mapEl){mapEl=document.createElement('div');mapEl.id='map'}slot.appendChild(mapEl);
- if(!map){map=L.map(mapEl).setView([45.76,4.84],11);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);marks=L.layerGroup().addTo(map)}
+ if(!map){map=L.map(mapEl,{preferCanvas:true}).setView([45.76,4.84],11);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);marks=L.layerGroup().addTo(map)}
  map.invalidateSize();drawMarks()}
 function drawMarks(){if(!map||!mapEl.isConnected)return;const g=RE(race)?.r.gpx,key=race+(g?g.length:0);
  marks.clearLayers();const pts=[];
@@ -407,26 +407,28 @@ function startShare(){const id=D.me;if(!navigator.geolocation||!ROOM[id])return 
   if(t&&started(p))l.km=progress(t,[l.lat,l.lng],LOC[id]?.km);LOC[id]=l;fetch(locUrl(id),{method:'PUT',body:JSON.stringify(l)}).catch(()=>{});drawMarks()},
   ()=>{stopShare();draw();alert('Autorisez la localisation dans les réglages du navigateur.')},{enableHighAccuracy:true});draw()}
 function stopShare(){if(watch==null)return;navigator.geolocation.clearWatch(watch);watch=null;wake?.release();const id=Object.keys(LOC).find(k=>k===D.me)||D.me;if(ROOM[id])fetch(locUrl(id),{method:'DELETE'}).catch(()=>{})}
-function shareRes(){const p=D.p.find(x=>x.id===D.me),t=`${p.first} ${p.last}, dossard ${p.bib} : ${fin(p)?fmt(time(p)):stat(p)}`;navigator.share?navigator.share({text:t}).catch(()=>{}):alert(t)}
-// Badges NFC
-const postCard=r=>`<div class="c"><div class="m">Poste de ce téléphone (badges)</div><select onchange="D.post=this.value;save(true)"><option value="">Choisir</option>${cpList(r).map(c=>`<option ${D.post===c?'selected':''} value="${h(c)}">${h(c)}</option>`).join('')}<option value="__f" ${D.post==='__f'?'selected':''}>Arrivée</option></select>${'NDEFReader'in window?'<button onclick="listen()">Activer le lecteur NFC</button>':''}</div>`;
-async function nfc(fn){try{const n=new NDEFReader();await n.scan();n.onreading=e=>{let id=e.serialNumber;for(const x of e.message.records){if(x.recordType==='url'){const u=new URL(new TextDecoder().decode(x.data));id=u.searchParams.get('badge')||id}}fn(norm(id))};n.onreadingerror=()=>alert('Badge illisible')}catch(e){alert('NFC indisponible')}}
-const listen=()=>nfc(id=>onBadge(id)).then(()=>{});
-const scanInto=()=>nfc(id=>{const i=$('#f [name=badge]');if(i)i.value=id});
-async function onBadge(id,t=Date.now()){if(D.role!=='o'||!D.orgReady)return alert('Ouvrez d’abord l’application en organisateur dans ce navigateur, puis rescannez.');
- await flush();await pullRemote();if(!hasPerm('chrono'))return alert('Autorisation requise');
- const p=D.p.find(x=>x.badge===id);
- if(!p){if(!hasPerm('participants'))return alert('Badge inconnu');return modal(`<h2>Nouveau badge</h2><p class="m">${h(id)}, course : ${h(RE(race)?.r.name)}</p><input id="ab" inputmode="numeric" placeholder="Dossard"><button class="on" onclick="assoc('${id}')">Associer</button> `)}
- const r=RE(p.race).r,f=D.post==='__f'?1:0,cp=f?'':D.post;
- if(!D.post||(!f&&!cpList(r).includes(cp))){race=p.race;tab=1;draw();return alert('Choisissez le poste de ce téléphone, puis rescannez.')}
- const err=!r.go?'Départ non lancé':p.dnf?'Coureur en abandon':t<startOf(p)?'Coureur pas encore parti':p.pass.some(x=>same(x,{f,cp}))?'Déjà validé à ce poste':'';
- if(err)return alert('Dossard '+p.bib+' : '+err);
- modal(`<h1 style="text-align:center;font-size:44px">Dossard ${h(p.bib)}</h1><p style="text-align:center">${h(p.first)} ${h(p.last)}, ${f?'Arrivée':h(cp)}</p><div class="g"><button id="yes" class="on" style="font-size:30px;padding:24px">OUI</button><button onclick="close_()" style="font-size:30px">NON</button></div><br>`);
- $('#yes').onclick=()=>{close_();record(p,f,cp,t);draw()}}
-function assoc(id){const b=$('#ab').value.trim();if(!b)return;const p=parts(race).find(x=>x.bib===b);if(!p){close_();pForm(null,id);$('#f [name=bib]').value=b;return}p.badge=id;save();close_();alert('Badge associé au dossard '+b)}
+let shareFile;
+function resImage(p){const{r,e}=RE(p.race),c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
+ const txt=(t,y,size,color='#fff',weight=600)=>{do{x.font=`${weight} ${size}px -apple-system,sans-serif`;size-=4}while(x.measureText(t).width>940&&size>20);x.fillStyle=color;x.textAlign='center';x.fillText(t,540,y)};
+ const bg=x.createLinearGradient(0,0,0,1350);bg.addColorStop(0,'#06557f');bg.addColorStop(.55,'#021a2b');bg.addColorStop(1,'#000');x.fillStyle=bg;x.fillRect(0,0,1080,1350);
+ txt(e.name,120,72,'#fff',800);txt([r.name,e.place,e.date].filter(Boolean).join(', '),180,36,'#9fd8ff',400);
+ x.fillStyle='#fff';x.fillRect(290,230,500,270);x.fillStyle='#ff3b7f';x.fillRect(290,230,500,44);
+ x.fillStyle='#021a2b';x.textAlign='center';x.font='800 170px -apple-system,sans-serif';x.fillText(p.bib,540,450,460);
+ txt(`${p.first} ${p.last}`,590,64);
+ const all=rank(p.race),n=all.findIndex(a=>a.id===p.id),k=rank(p.race,p.cat).findIndex(a=>a.id===p.id),ord=v=>v+1+(v?'e':'er');
+ txt(fin(p)?fmt(time(p)):stat(p),750,150,'#0aaeff',800);
+ if(n>=0)txt(`${ord(n)} au général, ${ord(k)} en ${p.cat}`,820,44);
+ const len=r.gpx?cum(r.gpx).pop():0;
+ if(r.gpx){const la=r.gpx.map(a=>a[0]),ln=r.gpx.map(a=>a[1]),a0=Math.min(...la),a1=Math.max(...la),o0=Math.min(...ln),o1=Math.max(...ln),q=Math.cos(a0*Math.PI/180),z=Math.min(800/((o1-o0)*q||1),310/(a1-a0||1));
+  x.beginPath();r.gpx.forEach((a,i)=>x[i?'lineTo':'moveTo'](540+(a[1]-(o0+o1)/2)*q*z,1045-(a[0]-(a0+a1)/2)*z));x.strokeStyle='#c84bf0';x.lineWidth=10;x.lineJoin=x.lineCap='round';x.stroke();
+  txt(len.toFixed(2)+' km'+(fin(p)?`, ${(len/time(p)*36e5).toFixed(1)} km/h`:''),1260,46)}
+ else p.pass.slice(-6).forEach((a,i)=>txt(`${a.f?'Arrivée':a.cp} : ${fmt(a.t-startOf(p))}`,910+i*60,42));
+ txt('RACE CONTROL',1320,28,'#8e8e93',800);return c}
+function shareRes(){const p=D.p.find(x=>x.id===D.me);if(!p)return;const url=resImage(p).toDataURL('image/png');
+ shareFile=new File([Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))],'resultat-'+slug(p.first+' '+p.last)+'.png',{type:'image/png'});
+ modal(`<img src="${url}" alt="Mon résultat" style="width:100%;border-radius:14px;margin-bottom:10px"><button class="on" style="width:100%" onclick="sendImage()">Partager l’image</button><br><br>`)}
+function sendImage(){if(navigator.canShare?.({files:[shareFile]}))navigator.share({files:[shareFile]}).catch(()=>{});else saveF(shareFile)}
 setInterval(flush,3000);
-const BADGE=norm(new URLSearchParams(location.search).get('badge')),SCAN=Date.now();
-if(BADGE){window.history.replaceState(null,'',location.pathname);setTimeout(()=>onBadge(BADGE,SCAN),0)}
 
 // Chat, droits des organisateurs
 let CHAT={},MEM={};
@@ -457,7 +459,7 @@ async function askJoin(){const name=$('#jn').value.trim(),code=$('#jc').value.tr
   $('#jw').textContent='Demande envoyée. En attente du créateur.';clearInterval(joinPoll);
   joinPoll=setInterval(async()=>{if(!$('#jw'))return clearInterval(joinPoll);const m=await(await fetch(me,{cache:'no-store'})).json();if(m?.status==='no'){clearInterval(joinPoll);$('#jw').textContent='Accès refusé.'}if(m?.status!=='ok')return;clearInterval(joinPoll);
    Object.assign(D,{room:code,orgName:name,orgReady:true,isCreator:false,perms:m.perms||{},ev:[],p:[]});lastRemote='';tab=0;save(true);close_();await pullRemote();draw()},1500)}catch(e){alert('Erreur réseau')}}
-[['chrono','start mark undo fix dnf setMode setInt editCps saveCps'],['participants','pForm imp editCats saveCats assoc'],['events','evForm raceForm delEv'],['settings','xlsx']].forEach(([k,n])=>n.split(' ').forEach(x=>{const f=window[x];window[x]=(...a)=>hasPerm(k)?f(...a):alert('Autorisation requise')}));
+[['chrono','start mark undo fix dnf setMode setInt editCps saveCps'],['participants','pForm imp editCats saveCats'],['events','evForm raceForm delEv'],['settings','xlsx']].forEach(([k,n])=>n.split(' ').forEach(x=>{const f=window[x];window[x]=(...a)=>hasPerm(k)?f(...a):alert('Autorisation requise')}));
 
 setInterval(()=>document.querySelectorAll('[data-s]').forEach(e=>e.textContent=fmt(Date.now()-e.dataset.s)),100);
 setInterval(()=>{if(D.sync&&!document.hidden)pullRemote(false)},2500);
