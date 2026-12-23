@@ -3,7 +3,9 @@
 <meta name="claude:search" content="RACE CONTROL est une application de chronométrage de courses : on crée des compétitions, on inscrit les participants, on lance le départ et on enregistre les passages aux points de contrôle et à l’arrivée. Elle affiche le classement en direct, des stats par catégorie et exporte les résultats en Excel, CSV ou PDF. Interface sombre pensée pour mobile, proche d’un chrono de trail ou de course à pied.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
+#map{height:62vh;border-radius:20px;margin-bottom:10px}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 body{background:linear-gradient(#043a5c,#021a2b 180px,#000 420px) #000;min-height:100vh;color:#fff;font:15px -apple-system,BlinkMacSystemFont,sans-serif;padding:calc(env(safe-area-inset-top) + 18px) 18px 130px;max-width:520px;margin:auto}
 h1{font-size:32px;letter-spacing:-.5px;margin-bottom:18px}h2{font-size:19px;margin:24px 0 10px}
@@ -32,7 +34,7 @@ nav svg{display:block;margin:0 auto 2px}
 </style></head><body><main id="app"></main><nav id="nav"></nav>
 <script>
 const FB_URL='https://race-control-f818a-default-rtdb.europe-west1.firebasedatabase.app';
-const P=['M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','M12 8v5l3 2M9 2h6M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16','M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M2 21c0-8 14-8 14 0M17 5a3 3 0 0 1 0 6M18 15c3 1 4 3 4 6','M4 5h16v15H4zM4 10h16M8 3v4M16 3v4','M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6','M4 6h16M4 12h16M4 18h16','M3 11l9-8 9 8v10H3z','M12 3l3 6 6 1-4.500 4 1 7-5.500-3-5.500 3 1-7L3 10l6-1z'];
+const P=['M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','M12 8v5l3 2M9 2h6M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16','M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M2 21c0-8 14-8 14 0M17 5a3 3 0 0 1 0 6M18 15c3 1 4 3 4 6','M4 5h16v15H4zM4 10h16M8 3v4M16 3v4','M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6','M4 6h16M4 12h16M4 18h16','M3 11l9-8 9 8v10H3z','M12 3l3 6 6 1-4.500 4 1 7-5.500-3-5.500 3 1-7L3 10l6-1z','M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z','','M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15'];
 const icon=i=>`<svg viewBox="0 0 24 24"><path d="${P[i]}"/></svg>`;
 const K='racecontrol.v2',$=s=>document.querySelector(s);
 const genCode=()=>{const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s};
@@ -41,7 +43,7 @@ try{D=Object.assign(D,JSON.parse(localStorage.getItem(K)))}catch(e){}
 const roomKey=()=>'racecontrol_room_'+(D.room||'').replace(/[^a-zA-Z0-9_-]/g,'_');
 const save=(fromRemote=false)=>{
  try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('Sauvegarde impossible')}
- if(!fromRemote&&D.sync&&D.room)pushRemote();
+ if(!fromRemote&&D.sync&&D.room&&D.role==='o'&&D.orgReady)pushRemote();
 };
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -81,7 +83,7 @@ const stats=()=>{const s=D.p.map(stat);return`<div class="g">${[['Participants',
 const history=(list,edit)=>{const a=list.flatMap(p=>(p.pass||[]).map((x,i)=>({p,x,i}))).sort((a,b)=>b.x.t-a.x.t).slice(0,30);
  return a.length?`<div class="c list">${a.map(({p,x,i})=>`<div class="row"><div><b>#${h(p.bib)}</b> ${h(p.last)}<div class="m">${x.f?'<span class="pk">Arrivée</span>':`<span class="mg">${h(x.cp||'Intermédiaire')}</span>`} · ${clock(x.t)} · ${fmt(x.t-startOf(p))}</div></div>${edit?`<span><button onclick="fix('${p.id}',${i})">Corriger</button> <button onclick="undo('${p.id}',${i})">Annuler</button></span>`:''}</div>`).join('')}</div>`:empty('Aucun passage enregistré.')};
 function ranking(){const l=rank(race,filt),cats=[...new Set(parts(race).map(p=>p.cat))];
- return chips([['Tous','Général'],['H','Hommes'],['F','Femmes'],...cats.map(c=>[c,c])],filt,'setF')+(l.length?`<div class="c list">${l.map((p,i)=>line(p,i+1,fmt(time(p))+`<div class="m" style="text-align:right">${i?'+'+fmt(time(p)-time(l[0])):'Leader'}</div>`)).join('')}</div>`:empty('Aucun arrivé pour l’instant.'))+catStats()}
+ return chips([['Tous','Général'],['H','Hommes'],['F','Femmes'],...cats.map(c=>[c,c])],filt,'setF')+(l.length?`<div class="c list">${l.map((p,i)=>line(p,i+1,fmt(time(p))+`<div class="m" style="text-align:right">${i?'+'+fmt(time(p)-time(l[0])):'Leader'}</div>`)).join('')}</div>`:empty('Aucun arrivé pour l’instant.'))+running()+catStats()}
 function events(org){const today=new Date().toLocaleDateString('sv');
  const l=D.ev.filter(e=>((e.name||'')+(e.place||'')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
  return l.map(e=>`<div class="c"><div class="m ${e.date===today?'pk':e.date>today?'cy':''}">${e.date===today?'En direct':e.date>today?'À venir':'Terminée'}</div><h2 style="margin:4px 0">${h(e.name)}</h2><div class="m">${h(e.date)} · ${h(e.place)} · ${h(e.disc)}</div><div class="list">${(e.races||[]).map(r=>`<div class="row"><div>${h(r.name)}<div class="m">${h(r.time)} · ${r.mode==='mass'?'Mass start':'Départ décalé '+h(r.int)+' s'}</div></div></div><div class="chips" style="margin-top:8px">${(org?[['Participants',2],['Départ et chrono',1]]:[['Suivre en direct',1],['Classement',2]]).map(([l,i])=>`<button class="${i===1?'on':''}" onclick="open_('${r.id}',${i})">${l}</button>`).join('')}${org?`<button onclick="raceForm('${e.id}','${r.id}')">Réglages</button>`:''}</div>`).join('')}</div>${org?`<div class="chips" style="margin:10px 0 0"><button onclick="raceForm('${e.id}')">+ Course</button><button onclick="evForm('${e.id}')">Modifier</button><button class="pk" onclick="delEv('${e.id}')">Supprimer</button></div>`:''}</div>`).join('')||empty('Aucun événement.')}
@@ -93,7 +95,7 @@ function draw(){
  document.body.className=(!D.role||(org&&!D.orgReady))?'home':'';
  if(!D.role){
   $('#nav').style.display='none';
-  $('#app').innerHTML=`<h1>Bienvenue sur<br>RACE CONTROL</h1><p class="m">Comment souhaitez-vous utiliser l’application ?</p>${[['o',1,'Organisateur','Gérez et chronométrez vos courses.'],['s',4,'Spectateur','Suivez les courses et les classements.']].map(x=>`<button class="choice" onclick="setRole('${x[0]}')">${icon(x[1])}<span><b>${x[2]}</b><span class="m">${x[3]}</span></span></button>`).join('')}`;
+  $('#app').innerHTML=`<h1>Bienvenue sur<br>RACE CONTROL</h1><p class="m">Comment souhaitez-vous utiliser l’application ?</p>${[['o',1,'Organisateur','Gérez et chronométrez vos courses.'],['s',4,'Spectateur','Suivez les courses et les classements.'],['c',7,'Coureur','Vos résultats et votre position en direct.']].map(x=>`<button class="choice" onclick="setRole('${x[0]}')">${icon(x[1])}<span><b>${x[2]}</b><span class="m">${x[3]}</span></span></button>`).join('')}`;
   return;
  }
  if(org&&!D.orgReady){
@@ -104,24 +106,33 @@ function draw(){
   <button style="margin-top:16px;width:100%" onclick="setRole(null)">Retour</button>`;
   return;
  }
- const N=org?[[0,'Dashboard'],[1,'Live'],[2,'Participants'],[3,'Events'],[5,'Settings']]:[[6,'Accueil'],[1,'Live'],[5,'Résultats'],[3,'Événements'],[7,'Favoris']];
+ const N=org?[[0,'Dashboard'],[1,'Live'],[2,'Participants'],[3,'Events'],[8,'Chat'],[10,'Carte'],[5,'Settings']]:D.role==='c'?[[7,'Moi'],[5,'Résultats'],[10,'Carte'],[8,'Chat']]:[[6,'Accueil'],[1,'Live'],[5,'Résultats'],[3,'Événements'],[7,'Favoris'],[10,'Carte']];
  $('#nav').style.display='flex';$('#nav').innerHTML=N.map((n,i)=>`<button class="${i===tab?'a':''}" onclick="go(${i})">${icon(n[0])}${n[1]}</button>`).join('');
  const none=!race&&(org?tab===1||tab===2:tab===1||tab===2);let b='';
  if(none)b=empty('Aucune course. Créez d’abord un événement et une course.');
  else if(org){
-  if(tab===0)b=orgCodeCard()+stats()+`<h2>Compétitions</h2>${D.ev.length?events(true):'<button class="on" onclick="evForm()">Créer une compétition</button>'}<h2>Derniers passages</h2>${history(D.p)}`;
-  if(tab===1){const{r}=RE(race);b=picker()+`${startCard(r)}<div class="c"><div class="m">Temps de course</div><div class="big cy" style="font-size:44px" ${r.go?'data-s="'+r.go+'"':''}>00:00:00.0</div><button class="on" style="width:100%" onclick="start()">${r.go?'Relancer le départ':'Lancer le départ'}</button></div><input id="bib" inputmode="numeric" placeholder="Numéro de dossard (Entrée = Arrivée)" style="font-size:24px;text-align:center"><div class="g">${cpList(r).map((c,i)=>`<button style="background:#c818e8" onclick="mark(0,${i})">${h(c)}</button>`).join('')}<button style="background:#ff3b7f" onclick="mark(1)">Arrivée</button></div><br><button onclick="editCps()">Modifier les points de passage</button><h2>Passages</h2>${history(parts(race),true)}<h2>Classement</h2>${ranking()}<button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button>`}
+  if(tab===0)b=(D.isCreator&&Object.values(MEM).some(m=>m.status==='pending')?membersCard():'')+orgCodeCard()+stats()+`<h2>Compétitions</h2>${D.ev.length?events(true):'<button class="on" onclick="evForm()">Créer une compétition</button>'}<h2>Derniers passages</h2>${history(D.p)}`;
+  if(tab===1){const{r}=RE(race);b=picker()+`${postCard(r)}${startCard(r)}<div class="c"><div class="m">Temps de course</div><div class="big cy" style="font-size:44px" ${r.go?'data-s="'+r.go+'"':''}>00:00:00.0</div><button class="on" style="width:100%" onclick="start()">${r.go?'Relancer le départ':'Lancer le départ'}</button></div><input id="bib" inputmode="numeric" placeholder="Numéro de dossard (Entrée = Arrivée)" style="font-size:24px;text-align:center"><div class="g">${cpList(r).map((c,i)=>`<button style="background:#c818e8" onpointerdown="event.preventDefault()" onclick="mark(0,${i})">${h(c)}</button>`).join('')}<button style="background:#ff3b7f" onpointerdown="event.preventDefault()" onclick="mark(1)">Arrivée</button></div><br><button onclick="editCps()">Modifier les points de passage</button><div id="liveData">${liveHTML()}</div><button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button>`}
   if(tab===2)b=picker()+`<div class="chips"><button class="on" onclick="pForm()">+ Ajouter</button><button onclick="imp()">Importer</button><button onclick="editCats()">Catégories</button></div><div class="c list">${parts(race).sort((a,b)=>a.bib-b.bib).map(p=>line(p,null,`<span class="m">${clock(startOf(p))}</span>`)).join('')||'<span class="m">Aucun participant.</span>'}</div>`;
   if(tab===3)b=`<button class="on" onclick="evForm()">+ Créer une compétition</button><br><br>${search()}${events(true)}`;
-  if(tab===4)b=orgCodeCard()+`<div class="c">${picker()}<button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button></div><div class="c"><button onclick="D.mute=!D.mute;save();draw()">Bip et vibration : ${D.mute?'désactivés':'activés'}</button></div><div class="c"><button onclick="leaveOrgCourse()">Quitter ou changer de course</button></div><div class="c"><button onclick="setRole(null)">Changer de profil</button></div>`;
+  if(tab===4)b=chatView();
+  if(tab===5)b=picker()+mapView();
+  if(tab===6)b=membersCard()+orgCodeCard()+`<div class="c">${picker()}<button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button></div><div class="c"><button onclick="D.mute=!D.mute;save();draw()">Bip et vibration : ${D.mute?'désactivés':'activés'}</button></div><div class="c"><button onclick="leaveOrgCourse()">Quitter ou changer de course</button></div><div class="c"><button onclick="setRole(null)">Changer de profil</button></div>`;
+ }else if(D.role==='c'){
+  if(tab===0)b=meView();
+  if(tab===1)b=picker()+ranking();
+  if(tab===2)b=picker()+mapView();
+  if(tab===3)b=chatView();
  }else{
   if(tab===0)b=search()+events()+`<button onclick="setRole(null)">Changer de profil</button>`;
   if(tab===1)b=picker()+`<div class="c list">${parts(race).map(p=>line(p)).join('')||'<span class="m">Aucun participant.</span>'}</div><h2>Derniers passages</h2>${history(parts(race))}`;
   if(tab===2)b=picker()+`<input placeholder="Nom ou dossard" oninput="find(this.value)"><div id="found" class="list"></div>`+ranking();
   if(tab===3)b=events();
   if(tab===4)b=D.p.filter(p=>D.fav.includes(p.id)).map(p=>`<div class="c list">${line(p)}<div class="m">${h(RE(p.race)?.e?.name||'')}</div></div>`).join('')||empty('Touchez un participant puis « Ajouter aux favoris ».');
+  if(tab===5)b=picker()+mapView();
  }
  $('#app').innerHTML=`<h1>${N[tab][1]}</h1>`+b;
+ afterDraw();
  const bibEl=$('#bib');
  if(bibEl)bibEl.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();mark(1)}};
 }
@@ -189,7 +200,7 @@ function setRole(r){
  tab=0;q='';
  save(true);
  draw();
- if(r==='s')pullPublicCatalog();
+ if(r==='s'||r==='c')pullPublicCatalog();
 }
 function find(v){v=v.toLowerCase();$('#found').innerHTML=v?parts(race).filter(p=>(p.first+' '+p.last).toLowerCase().includes(v)||p.bib===v).map(p=>line(p)).join(''):''}
 function ask(t,fn){$('#ask')?.remove();const d=document.createElement('div');d.id='ask';d.style='position:fixed;inset:0;background:#000c;z-index:30;display:flex;align-items:center;justify-content:center;padding:18px';d.innerHTML=`<div class="c" style="max-width:420px;width:100%;margin:0"><p style="margin-bottom:14px">${h(t)}</p><div class="chips" style="margin:0"><button class="on" id="ay">Confirmer</button><button id="an">Annuler</button></div></div>`;document.body.append(d);$('#an').onclick=()=>d.remove();$('#ay').onclick=()=>{d.remove();fn()}}
@@ -198,14 +209,14 @@ function modal(html){close_();const d=document.createElement('div');d.id='md';d.
 function close_(){$('#md')?.remove()}
 const F=(n,l,v='',t='text')=>`<label class="m">${l}<input name="${n}" type="${t}" value="${h(v)}" ${t==='time'?'step="1"':''}></label>`;
 function form(title,fields,ok){modal(`<h2>${title}</h2><form id="f">${fields}<button class="on">Enregistrer</button></form><br>`);$('#f').onsubmit=e=>{e.preventDefault();if(ok(Object.fromEntries(new FormData(e.target)))!==false){save();close_();draw()}}}
-function evForm(id){const e=D.ev.find(x=>x.id===id)||{};form('Compétition',F('name','Nom',e.name)+F('date','Date',e.date,'date')+F('place','Lieu',e.place)+F('disc','Discipline',e.disc),v=>{if(!v.name||!v.date){alert('Nom et date requis');return false}if(id)Object.assign(e,v);else{const r=newRace(v.name);D.ev.push({...v,id:uid(),races:[r]});race=r.id;tab=2}})}
+function evForm(id){const e=D.ev.find(x=>x.id===id)||{};form('Compétition',F('name','Nom',e.name)+F('date','Date',e.date,'date')+F('place','Lieu',e.place)+F('disc','Discipline',e.disc)+(id?'':gpxField()),v=>{if(!v.name||!v.date){alert('Nom et date requis');return false}if(id)Object.assign(e,v);else{const r=newRace(v.name);if(gpxTmp)r.gpx=gpxTmp;D.ev.push({...v,id:uid(),races:[r]});race=r.id;tab=2}})}
 function raceForm(eid,id){const e=D.ev.find(x=>x.id===eid),r=e.races.find(x=>x.id===id)||{mode:'mass',int:30,gap:0,time:'09:00'};
- form('Course',F('name','Nom',r.name)+F('time','Heure de départ',r.time,'time')+`<select name="mode"><option value="mass">Mass start</option><option value="stag" ${r.mode==='stag'?'selected':''}>Départ décalé</option></select>`+F('int','Intervalle entre départs (s)',r.int,'number')+F('gap','Écart entre vagues (s)',r.gap,'number')+F('cats','Catégories (séparées par ,)',r.cats||'Senior, Master')+F('cps','Checkpoints (séparés par ,)',r.cps??'CP1, CP2'),v=>{if(!v.name||!v.time){alert('Nom et heure requis');return false}v.int=+v.int;v.gap=+v.gap;id?Object.assign(r,v):e.races.push({...v,id:uid()})})}
+ form('Course',F('name','Nom',r.name)+F('time','Heure de départ',r.time,'time')+`<select name="mode"><option value="mass">Mass start</option><option value="stag" ${r.mode==='stag'?'selected':''}>Départ décalé</option></select>`+F('int','Intervalle entre départs (s)',r.int,'number')+F('gap','Écart entre vagues (s)',r.gap,'number')+F('cats','Catégories (séparées par ,)',r.cats||'Senior, Master')+F('cps','Checkpoints (séparés par ,)',r.cps??'CP1, CP2')+gpxField(r),v=>{if(gpxTmp)v.gpx=gpxTmp;if(!v.name||!v.time){alert('Nom et heure requis');return false}v.int=+v.int;v.gap=+v.gap;id?Object.assign(r,v):e.races.push({...v,id:uid()})})}
 function delEv(id){ask('Supprimer cette compétition et ses participants ?',()=>{const ids=D.ev.find(e=>e.id===id).races.map(r=>r.id);D.p=D.p.filter(p=>!ids.includes(p.race));D.ev=D.ev.filter(e=>e.id!==id);save();draw()})}
 function add(v){v.bib=String(v.bib).trim();if(!v.bib||!v.last||parts(race).some(p=>p.bib===v.bib&&p.id!==v.id))return false;
  regCat(v.cat);D.p.push({...v,id:uid(),race,wave:+v.wave||1,slot:Math.max(-1,...parts(race).map(p=>p.slot))+1,pass:[]});return true}
-function pForm(id){const p=D.p.find(x=>x.id===id)||{sex:'H',wave:1},cats=catList(RE(race).r);
- form('Participant',F('bib','Dossard',p.bib)+F('first','Prénom',p.first)+F('last','Nom',p.last)+`<select name="sex">${['H','F'].map(s=>`<option ${p.sex===s?'selected':''}>${s}</option>`)}</select><label class="m">Catégorie (choisir ou taper une nouvelle)<input name="cat" list="cl" value="${h(p.cat||cats[0]||'')}"></label><datalist id="cl">${cats.map(c=>`<option value="${h(c)}">`).join('')}</datalist>`+F('wave','Vague',p.wave,'number')+F('start','Heure individuelle (facultatif)',p.start,'time'),v=>{v.cat=(v.cat||'').replace(/,/g,' ').trim()||cats[0]||'Senior';regCat(v.cat);if(id){if(!v.bib||parts(race).some(x=>x.bib===v.bib&&x.id!==id)){alert('Dossard vide ou déjà pris');return false}v.wave=+v.wave||1;Object.assign(p,v)}else if(!add(v)){alert('Nom requis et dossard unique');return false}})}
+function pForm(id,bd){const p=D.p.find(x=>x.id===id)||{sex:'H',wave:1,badge:bd},cats=catList(RE(race).r);
+ form('Participant',F('bib','Dossard',p.bib)+F('first','Prénom',p.first)+F('last','Nom',p.last)+`<select name="sex">${['H','F'].map(s=>`<option ${p.sex===s?'selected':''}>${s}</option>`)}</select><label class="m">Catégorie (choisir ou taper une nouvelle)<input name="cat" list="cl" value="${h(p.cat||cats[0]||'')}"></label><datalist id="cl">${cats.map(c=>`<option value="${h(c)}">`).join('')}</datalist>`+F('wave','Vague',p.wave,'number')+F('start','Heure individuelle (facultatif)',p.start,'time')+F('badge','Badge NFC (code)',p.badge)+('NDEFReader'in window?'<button type="button" onclick="scanInto()">Scanner le badge</button><br><br>':''),v=>{v.badge=norm(v.badge);if(v.badge&&D.p.some(x=>x.badge===v.badge&&x.id!==id)){alert('Badge déjà attribué');return false}v.cat=(v.cat||'').replace(/,/g,' ').trim()||cats[0]||'Senior';regCat(v.cat);if(id){if(!v.bib||parts(race).some(x=>x.bib===v.bib&&x.id!==id)){alert('Dossard vide ou déjà pris');return false}v.wave=+v.wave||1;Object.assign(p,v)}else if(!add(v)){alert('Nom requis et dossard unique');return false}})}
 function imp(){form('Importer',`<p class="m">Une ligne par coureur :<br>dossard;prénom;nom;H/F;catégorie;vague;heure</p><textarea name="t" rows="8"></textarea>`,v=>{let n=0,x=0;v.t.split('\n').filter(l=>l.trim()).forEach(l=>{const[bib,first,last,sex='H',cat='Senior',wave=1,start='']=l.split(/[;\t]/).map(s=>s.trim());add({bib:bib||'',first,last,sex:sex.toUpperCase(),cat,wave,start})?n++:x++});alert(n+' importés, '+x+' rejetés')})}
 function start(){const{r}=RE(race);const d=r.mode==='stag'?'échelonné, '+r.int+' s entre coureurs':'mass start';
  const go=()=>{r.go=Date.now();save();draw()};
@@ -218,8 +229,8 @@ function saveCps(){const l=[...document.querySelectorAll('.cp input')].map(e=>[e
  RE(race).r.cps=names.join(', ');save();close_();draw()}
 function mark(f,i){const cp=f?'':cpList(RE(race).r)[i];const t=Date.now(),bib=$('#bib').value.trim(),p=parts(race).find(p=>p.bib===bib);
  const err=!RE(race).r.go?'Le départ n’a pas encore été lancé':!p?'Dossard inconnu':p.dnf?'Coureur en abandon':fin(p)?'Doublon : déjà arrivé':t<startOf(p)?'Coureur pas encore parti':p.pass.some(x=>x.cp===cp||t-x.t<5000)?'Doublon : passage trop rapproché':'';
- if(err)return alert(err);p.pass.push({t,f,cp});beep(f);save();draw();$('#bib').focus()}
-function undo(id,i){ask('Annuler ce passage ?',()=>{D.p.find(p=>p.id===id).pass.splice(i,1);save();draw()})}
+ if(err)return alert(err);record(p,f,cp,t);$('#bib').value='';$('#liveData').innerHTML=liveHTML();$('#bib').focus()}
+function undo(id,i){ask('Annuler ce passage ?',()=>{const z=D.p.find(p=>p.id===id).pass[i];setQ(Q.filter(x=>x.t!==z.t));D.p.find(p=>p.id===id).pass.splice(i,1);save();draw()})}
 function fix(id,i){const x=D.p.find(x=>x.id===id).pass[i];form('Corriger le passage',F('s','Correction en secondes (ex. -2.5 ou 3)',''),v=>{const n=parseFloat((v.s||'').replace(',','.'));if(!n)return false;x.t+=n*1000})}
 function sheet(id){const p=D.p.find(x=>x.id===id),org=D.role==='o';race=p.race;
  modal(`<h2>${h(p.first)} ${h(p.last)}</h2><p class="m">Dossard ${h(p.bib)} · ${h(p.cat)} · ${stat(p)}<br>Départ ${clock(startOf(p))}</p><div class="big cy">${live(p)}</div>${(p.pass||[]).map(x=>`<p>${x.f?'Arrivée':h(x.cp||'Intermédiaire')} : ${fmt(x.t-startOf(p))}</p>`).join('')}<br>${org?`<div class="chips"><button onclick="pForm('${id}')">Modifier</button><button onclick="dnf('${id}')">${p.dnf?'Réintégrer':'Abandon'}</button></div>`:`<button onclick="fav('${id}')">${D.fav.includes(id)?'Retirer des favoris':'Ajouter aux favoris'}</button> `}`)}
@@ -285,29 +296,30 @@ async function pushRemote(){
  try{
   syncStatus='Envoi...';
   const payload={ev:D.ev||[],p:(D.p||[]).map(x=>({...x,pass:x.pass||[]})),updatedAt:Date.now()};
-  const res=await fetch(fbEndpoint(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const res=await fetch(fbEndpoint(),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!res.ok)throw new Error('HTTP '+res.status);
   lastRemote=JSON.stringify(payload);
   syncStatus='Synchronisé';
  }catch(err){syncStatus='Erreur réseau';}
 }
 async function pullRemote(manual=false){
- if(D.role==='s'){return pullPublicCatalog()}
+ if(D.role==='s'||D.role==='c'){return pullPublicCatalog()}
  if(!D.sync||!D.room||!FB_URL.startsWith('https://'))return;
  try{
   const res=await fetch(fbEndpoint(),{cache:'no-store'});
   if(!res.ok)throw new Error('HTTP '+res.status);
   const data=await res.json();
   if(!data){syncStatus='En attente de données';if(manual)draw();return}
+  netData(data);
   const clean={ev:Array.isArray(data.ev)?data.ev:[],p:Array.isArray(data.p)?data.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})):[],updatedAt:data.updatedAt||0};
   const sig=JSON.stringify(clean);
   if(sig!==lastRemote){
    lastRemote=sig;
    D.ev=clean.ev;
    D.p=clean.p;
-   save(true);
+   applyQ();save(true);
    syncStatus='À jour';
-   draw();
+   softDraw();
   }else{
    syncStatus='Synchronisé';
    if(manual)draw();
@@ -322,24 +334,134 @@ async function pullPublicCatalog(){
   const rooms=await res.json();
   if(!rooms||typeof rooms!=='object')return;
   const allEv=[],allP=[];
-  Object.values(rooms).forEach(room=>{
+  const L2={};
+  Object.entries(rooms).forEach(([key,room])=>{Object.assign(L2,room?.loc);(room?.p||[]).forEach(x=>ROOM[x.id]=key);if(ROOM[D.me]===key){CHAT=room.chat||{};drawChat()}
    if(room&&Array.isArray(room.ev))allEv.push(...room.ev);
    if(room&&Array.isArray(room.p))allP.push(...room.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})));
   });
+  LOC=L2;drawMarks();
   const sig=JSON.stringify({ev:allEv,p:allP});
   if(sig!==lastRemote){
    lastRemote=sig;
    D.ev=allEv;
    D.p=allP;
    save(true);
-   draw();
+   softDraw();
   }
  }catch(err){}
 }
 
+
+let LOC={},ROOM={},gpxTmp=null,map,mapEl,marks,track,shown,watch=null,lastPos=0,wake,pending=false,busy=false;
+let Q=JSON.parse(localStorage.getItem('rc_queue')||'[]');
+const setQ=a=>{Q=a;localStorage.setItem('rc_queue',JSON.stringify(a))};
+const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9_:-]/g,'');
+function softDraw(){if(document.activeElement?.matches('#app input,#app textarea')){pending=true;return}draw()}
+addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!document.activeElement?.matches('input,textarea')){pending=false;draw()}},300));
+const liveHTML=()=>`<h2>Passages</h2>${history(parts(race),true)}<h2>Classement</h2>${ranking()}`;
+// Pointages : file d'attente + écriture conditionnelle (plusieurs postes à la fois)
+const same=(a,b)=>a.f?!!b.f:(!b.f&&a.cp===b.cp);
+function applyQ(){Q.filter(q=>q.room===D.room).forEach(q=>{const p=D.p.find(x=>x.id===q.pid);if(p&&!p.pass.some(x=>same(x,q)))p.pass.push({t:q.t,f:q.f,cp:q.cp})})}
+function record(p,f,cp,t){p.pass.push({t,f,cp});setQ([...Q,{room:D.room,pid:p.id,t,f,cp}]);try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}beep(f);flush()}
+async function flush(){if(busy)return;const mine=Q.filter(q=>q.room===D.room);if(!mine.length||!D.room)return;busy=true;
+ try{const url=`${FB_URL}/rooms/${encodeURIComponent(roomKey())}/p.json`,res=await fetch(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store'}),st=await res.json();
+  if(Array.isArray(st)){mine.forEach(q=>{const p=st.find(x=>x.id===q.pid);if(!p)return;p.pass=p.pass||[];if(!p.pass.some(x=>same(x,q)))p.pass.push({t:q.t,f:q.f,cp:q.cp})});
+   const w=await fetch(url,{method:'PUT',headers:{'if-match':res.headers.get('ETag')},body:JSON.stringify(st)});
+   if(w.ok)setQ(Q.filter(q=>!mine.includes(q)))}
+ }catch(e){}busy=false}
+// GPX
+const km=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371};
+const cum=g=>g.reduce((a,p,i)=>(a.push(i?a[i-1]+km(g[i-1],p):0),a),[]);
+function progress(g,pos,prev){const c=cum(g),ok=g.map((p,i)=>i).filter(i=>km(g[i],pos)<.15);
+ const i=ok.find(i=>c[i]>=(prev??0)-.05&&c[i]<=(prev??0)+1.5)??ok.find(i=>c[i]>(prev??0));
+ if(i==null)return prev??0;let best=i;ok.forEach(j=>{if(Math.abs(c[j]-c[i])<.3&&km(g[j],pos)<km(g[best],pos))best=j});return Math.max(prev??0,c[best])}
+const gpxField=r=>{gpxTmp=null;return`<label class="m">Trace GPX (facultatif${r?.gpx?', déjà enregistrée':''})<input type="file" accept=".gpx" onchange="readGpx(this.files[0])"></label>`};
+async function readGpx(f){if(!f)return;const x=new DOMParser().parseFromString(await f.text(),'text/xml');let n=[...x.querySelectorAll('trkpt')];if(!n.length)n=[...x.querySelectorAll('rtept')];
+ if(n.length<2)return alert('Aucune trace lisible dans ce fichier');const step=Math.max(1,Math.ceil(n.length/600));
+ gpxTmp=n.filter((_,i)=>i%step===0||i===n.length-1).map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon')])}
+function running(){const g=RE(race)?.r.gpx,last=p=>p.pass[p.pass.length-1]?.t||0,d=p=>LOC[p.id]?.km||0;
+ const l=parts(race).filter(p=>stat(p)==='En course').sort((a,b)=>g?d(b)-d(a):b.pass.length-a.pass.length||last(a)-last(b));
+ return l.length?`<h2>En course (provisoire)</h2><div class="c list">${l.map((p,i)=>line(p,rank(race).length+i+1,g?d(p).toFixed(2)+' km':p.pass.length+' poste(s)')).join('')}</div>`:''}
+// Carte
+const mapView=()=>`<div id="mapslot"></div><div class="m">Positions partagées par les coureurs.${RE(race)?.r.gpx?' Trace : '+cum(RE(race).r.gpx).pop().toFixed(2)+' km.':''}</div>`;
+function afterDraw(){const slot=$('#mapslot');if(!slot)return;if(!window.L){slot.innerHTML=empty('Carte indisponible hors connexion.');return}
+ if(!mapEl){mapEl=document.createElement('div');mapEl.id='map'}slot.appendChild(mapEl);
+ if(!map){map=L.map(mapEl).setView([45.76,4.84],11);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);marks=L.layerGroup().addTo(map)}
+ map.invalidateSize();drawMarks()}
+function drawMarks(){if(!map||!mapEl.isConnected)return;const g=RE(race)?.r.gpx,key=race+(g?g.length:0);
+ marks.clearLayers();const pts=[];
+ parts(race).forEach(p=>{const l=LOC[p.id];if(!l)return;pts.push([l.lat,l.lng]);L.circleMarker([l.lat,l.lng],{radius:9,color:p.id===D.me?'#ff3b7f':'#0aaeff',fillOpacity:.9}).bindTooltip('#'+h(p.bib),{permanent:true}).bindPopup(h(p.first+' '+p.last)+'<br>'+clock(l.t)).addTo(marks)});
+ if(shown!==key){track?.remove();track=g?L.polyline(g,{color:'#c84bf0',weight:4}).addTo(map):null;const b=g||pts;if(b.length){map.fitBounds(b,{maxZoom:15});shown=key}}}
+// Coureur
+function meView(){const p=D.p.find(x=>x.id===D.me);
+ const sel=`<select onchange="stopShare();D.me=this.value;const p=D.p.find(x=>x.id===D.me);if(p)race=p.race;save(true);draw()"><option value="">Choisissez votre dossard</option>${D.p.map(x=>`<option value="${h(x.id)}" ${x.id===D.me?'selected':''}>#${h(x.bib)} ${h(x.first)} ${h(x.last)} (${h(RE(x.race)?.r.name)})</option>`).join('')}</select>`;
+ if(!p)return sel;race=p.race;const r=RE(race)?.r;if(!r)return sel;const all=rank(race),i=all.findIndex(x=>x.id===p.id),c=rank(race,p.cat).findIndex(x=>x.id===p.id),d=LOC[p.id]?.km,len=r.gpx?cum(r.gpx).pop():0;
+ return sel+`<div class="c"><div class="m">${stat(p)}</div><div class="big cy" style="font-size:44px">${live(p)}</div>${i>=0?`<div>${i+1}${i?'e':'er'} au général, ${c+1}${c?'e':'er'} en ${h(p.cat)}</div>`:''}${len&&d!=null?`<progress style="width:100%" max="${len}" value="${d}"></progress><div class="m">${d.toFixed(2)} km faits, reste ${(len-d).toFixed(2)} km</div>`:''}${fin(p)&&len?`<div class="m">Vitesse moyenne ${(len/time(p)*36e5).toFixed(1)} km/h</div>`:''}</div>
+ <div class="c">${p.pass.map(x=>`<div class="row"><span>${x.f?'Arrivée':h(x.cp)}</span><b>${fmt(x.t-startOf(p))}</b></div>`).join('')||'<span class="m">Aucun passage.</span>'}</div>
+ <button class="${watch==null?'on':''}" style="width:100%" onclick="${watch==null?'startShare()':'stopShare();draw()'}">${watch==null?'Partager ma position':'Arrêter le partage'}</button><p class="m">Visible par toute personne utilisant l’application. Gardez cette page ouverte, écran allumé.</p><button style="width:100%" onclick="shareRes()">Partager mon résultat</button><br><br><button onclick="stopShare();setRole(null)">Changer de profil</button>`}
+const locUrl=id=>`${FB_URL}/rooms/${encodeURIComponent(ROOM[id])}/loc/${encodeURIComponent(id)}.json`;
+function startShare(){const id=D.me;if(!navigator.geolocation||!ROOM[id])return alert('Position ou connexion indisponible');
+ navigator.wakeLock?.request('screen').then(w=>wake=w).catch(()=>{});
+ watch=navigator.geolocation.watchPosition(g=>{if(Date.now()-lastPos<5000||g.coords.accuracy>100)return;lastPos=Date.now();
+  const p=D.p.find(x=>x.id===id),t=p&&RE(p.race)?.r.gpx,l={lat:g.coords.latitude,lng:g.coords.longitude,t:Date.now()};
+  if(t&&started(p))l.km=progress(t,[l.lat,l.lng],LOC[id]?.km);LOC[id]=l;fetch(locUrl(id),{method:'PUT',body:JSON.stringify(l)}).catch(()=>{});drawMarks()},
+  ()=>{stopShare();draw();alert('Autorisez la localisation dans les réglages du navigateur.')},{enableHighAccuracy:true});draw()}
+function stopShare(){if(watch==null)return;navigator.geolocation.clearWatch(watch);watch=null;wake?.release();const id=Object.keys(LOC).find(k=>k===D.me)||D.me;if(ROOM[id])fetch(locUrl(id),{method:'DELETE'}).catch(()=>{})}
+function shareRes(){const p=D.p.find(x=>x.id===D.me),t=`${p.first} ${p.last}, dossard ${p.bib} : ${fin(p)?fmt(time(p)):stat(p)}`;navigator.share?navigator.share({text:t}).catch(()=>{}):alert(t)}
+// Badges NFC
+const postCard=r=>`<div class="c"><div class="m">Poste de ce téléphone (badges)</div><select onchange="D.post=this.value;save(true)"><option value="">Choisir</option>${cpList(r).map(c=>`<option ${D.post===c?'selected':''} value="${h(c)}">${h(c)}</option>`).join('')}<option value="__f" ${D.post==='__f'?'selected':''}>Arrivée</option></select>${'NDEFReader'in window?'<button onclick="listen()">Activer le lecteur NFC</button>':''}</div>`;
+async function nfc(fn){try{const n=new NDEFReader();await n.scan();n.onreading=e=>{let id=e.serialNumber;for(const x of e.message.records){if(x.recordType==='url'){const u=new URL(new TextDecoder().decode(x.data));id=u.searchParams.get('badge')||id}}fn(norm(id))};n.onreadingerror=()=>alert('Badge illisible')}catch(e){alert('NFC indisponible')}}
+const listen=()=>nfc(id=>onBadge(id)).then(()=>{});
+const scanInto=()=>nfc(id=>{const i=$('#f [name=badge]');if(i)i.value=id});
+async function onBadge(id,t=Date.now()){if(D.role!=='o'||!D.orgReady)return alert('Ouvrez d’abord l’application en organisateur dans ce navigateur, puis rescannez.');
+ await flush();await pullRemote();if(!hasPerm('chrono'))return alert('Autorisation requise');
+ const p=D.p.find(x=>x.badge===id);
+ if(!p){if(!hasPerm('participants'))return alert('Badge inconnu');return modal(`<h2>Nouveau badge</h2><p class="m">${h(id)}, course : ${h(RE(race)?.r.name)}</p><input id="ab" inputmode="numeric" placeholder="Dossard"><button class="on" onclick="assoc('${id}')">Associer</button> `)}
+ const r=RE(p.race).r,f=D.post==='__f'?1:0,cp=f?'':D.post;
+ if(!D.post||(!f&&!cpList(r).includes(cp))){race=p.race;tab=1;draw();return alert('Choisissez le poste de ce téléphone, puis rescannez.')}
+ const err=!r.go?'Départ non lancé':p.dnf?'Coureur en abandon':t<startOf(p)?'Coureur pas encore parti':p.pass.some(x=>same(x,{f,cp}))?'Déjà validé à ce poste':'';
+ if(err)return alert('Dossard '+p.bib+' : '+err);
+ modal(`<h1 style="text-align:center;font-size:44px">Dossard ${h(p.bib)}</h1><p style="text-align:center">${h(p.first)} ${h(p.last)}, ${f?'Arrivée':h(cp)}</p><div class="g"><button id="yes" class="on" style="font-size:30px;padding:24px">OUI</button><button onclick="close_()" style="font-size:30px">NON</button></div><br>`);
+ $('#yes').onclick=()=>{close_();record(p,f,cp,t);draw()}}
+function assoc(id){const b=$('#ab').value.trim();if(!b)return;const p=parts(race).find(x=>x.bib===b);if(!p){close_();pForm(null,id);$('#f [name=bib]').value=b;return}p.badge=id;save();close_();alert('Badge associé au dossard '+b)}
+setInterval(flush,3000);
+const BADGE=norm(new URLSearchParams(location.search).get('badge')),SCAN=Date.now();
+if(BADGE){window.history.replaceState(null,'',location.pathname);setTimeout(()=>onBadge(BADGE,SCAN),0)}
+
+// Chat, droits des organisateurs
+let CHAT={},MEM={};
+const RIGHTS={chrono:'Départs et pointages',participants:'Participants et catégories',events:'Compétitions',settings:'Export des résultats',chat:'Chat'};
+const hasPerm=k=>D.role!=='o'||D.isCreator||!D.perms||!!D.perms[k];
+const dev=()=>localStorage.rc_dev||(localStorage.rc_dev='d'+uid());
+const chatKey=()=>D.role==='o'?roomKey():ROOM[D.me];
+const base=k=>`${FB_URL}/rooms/${encodeURIComponent(k)}`;
+const feed=()=>Object.values(CHAT).sort((a,b)=>a.t-b.t).slice(-80).map(m=>`<div class="c" style="${m.from===dev()?'margin-left:40px;border-color:#0aaeff':'margin-right:40px'}"><div class="m">${h(m.a)}, ${clock(m.t)}</div>${h(m.text)}</div>`).join('')||empty('Aucun message.');
+const chatView=()=>!hasPerm('chat')?empty('Le créateur ne vous a pas donné accès au chat.'):!chatKey()?empty('Choisissez d’abord votre dossard dans l’onglet Moi.'):`<div id="feed">${feed()}</div><input id="msg" placeholder="Votre message" autocomplete="off" onkeydown="if(event.key==='Enter')send()"><button class="on" style="width:100%" onpointerdown="event.preventDefault()" onclick="send()">Envoyer</button>`;
+function drawChat(){const f=$('#feed');if(f)f.innerHTML=feed()}
+async function send(){const i=$('#msg'),text=i.value.trim().slice(0,500),k=chatKey();if(!text||!k||!hasPerm('chat'))return;const p=D.p.find(x=>x.id===D.me),id=uid(),m={from:dev(),t:Date.now(),text,a:D.role==='o'?(D.orgName||'Organisation'):`#${p.bib} ${p.first}`};
+ i.value='';CHAT[id]=m;drawChat();try{const r=await fetch(`${base(k)}/chat/${id}.json`,{method:'PUT',body:JSON.stringify(m)});if(!r.ok)throw 0}catch(e){delete CHAT[id];drawChat();i.value=text;alert('Message non envoyé')}}
+function netData(data){LOC=data.loc||{};CHAT=data.chat||{};drawMarks();drawChat();if(D.role!=='o'||!D.orgReady)return;const m=data.members||{},sig=JSON.stringify(m),old=JSON.stringify(MEM);
+ if(D.isCreator){if(sig!==old){if(Object.keys(m).some(k=>m[k].status==='pending'&&!MEM[k]))alert('Un organisateur demande à rejoindre : choisissez ses droits.');MEM=m;softDraw()}return}
+ const me=m[dev()];if(!me)return;if(me.status!=='ok'){D.orgReady=false;save(true);draw();return alert('Le créateur a retiré votre accès.')}
+ const p=me.perms||{};if(JSON.stringify(p)!==JSON.stringify(D.perms)){D.perms=p;save(true);softDraw()}}
+const membersCard=()=>!D.isCreator?'':`<div class="c"><b>Organisateurs invités</b>${Object.entries(MEM).map(([id,m])=>`<div style="margin-top:14px"><b>${h(m.name)}</b> <span class="m">${m.status==='ok'?'accepté':m.status==='no'?'refusé':'en attente'}</span>${Object.entries(RIGHTS).map(([k,l])=>`<label style="display:flex;gap:10px;padding:5px 0"><input type="checkbox" style="width:auto;margin:0" ${m.perms?.[k]?'checked':''} onchange="setRight('${h(id)}','${k}',this.checked)">${l}</label>`).join('')}<button class="on" onclick="setStatus('${h(id)}','ok')">Autoriser</button> <button class="pk" onclick="setStatus('${h(id)}','no')">Retirer</button></div>`).join('')||'<p class="m">Personne pour l’instant.</p>'}</div>`;
+const patchMem=(id,o)=>fetch(`${base(roomKey())}/members/${id}.json`,{method:'PATCH',body:JSON.stringify(o)}).catch(()=>alert('Erreur réseau'));
+function setRight(id,k,v){MEM[id].perms={...MEM[id].perms,[k]:v};patchMem(id,{perms:MEM[id].perms})}
+function setStatus(id,v){MEM[id].status=v;patchMem(id,{status:v});draw()}
+const create0=createOrgCourse;createOrgCourse=()=>{D.isCreator=true;D.perms=null;MEM={};create0()};
+let joinPoll;
+joinOrgCourse=()=>{modal(`<h2>Rejoindre une course</h2><input id="jn" placeholder="Votre nom"><input id="jc" placeholder="Code secret" style="text-transform:uppercase"><button class="on" style="width:100%" onclick="askJoin()">Demander l’accès</button><p class="m" id="jw"></p>`)};
+async function askJoin(){const name=$('#jn').value.trim(),code=$('#jc').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,''),url=base('racecontrol_room_'+code);if(!name||!code)return alert('Nom et code requis');
+ try{if(!await(await fetch(url+'.json?shallow=true')).json())return alert('Aucune course avec ce code.');
+  const me=`${url}/members/${dev()}.json`;await fetch(me,{method:'PUT',body:JSON.stringify({name,status:'pending',perms:{chrono:true,participants:true,events:false,settings:false,chat:true}})});
+  $('#jw').textContent='Demande envoyée. En attente du créateur.';clearInterval(joinPoll);
+  joinPoll=setInterval(async()=>{if(!$('#jw'))return clearInterval(joinPoll);const m=await(await fetch(me,{cache:'no-store'})).json();if(m?.status==='no'){clearInterval(joinPoll);$('#jw').textContent='Accès refusé.'}if(m?.status!=='ok')return;clearInterval(joinPoll);
+   Object.assign(D,{room:code,orgName:name,orgReady:true,isCreator:false,perms:m.perms||{},ev:[],p:[]});lastRemote='';tab=0;save(true);close_();await pullRemote();draw()},1500)}catch(e){alert('Erreur réseau')}}
+[['chrono','start mark undo fix dnf setMode setInt editCps saveCps'],['participants','pForm imp editCats saveCats assoc'],['events','evForm raceForm delEv'],['settings','xlsx']].forEach(([k,n])=>n.split(' ').forEach(x=>{const f=window[x];window[x]=(...a)=>hasPerm(k)?f(...a):alert('Autorisation requise')}));
+
 setInterval(()=>document.querySelectorAll('[data-s]').forEach(e=>e.textContent=fmt(Date.now()-e.dataset.s)),100);
 setInterval(()=>{if(D.sync&&!document.hidden)pullRemote(false)},2500);
-addEventListener('storage',e=>{if(e.key===K){D=Object.assign(D,JSON.parse(e.newValue));draw()}});
+addEventListener('storage',e=>{if(e.key===K){D=Object.assign(D,JSON.parse(e.newValue));softDraw()}});
 draw();
 pullRemote(false);
 </script></body></html>
