@@ -697,5 +697,143 @@ const opened=new Set();
 setInterval(()=>{tvDraw();const l=$('#rkl');if(l)l.innerHTML=gpsRank();const r=RE(race)?.r;
  if(D.role==='c'&&sel&&r?.go&&!r.end&&!opened.has(r.id+r.go)&&!$('#md')&&!$('#ask')){opened.add(r.id+r.go);openRank()}},1500);
 save(true);draw();pullRemote();
+</script><script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+#scan,#tv,#rk{position:fixed;inset:0;z-index:25;background:#000;overflow:auto;padding:calc(env(safe-area-inset-top) + 14px) 16px 40px}
+#scan video{width:100%;max-height:55vh;object-fit:cover;border-radius:20px;margin:10px 0}
+#prof svg{width:100%;height:150px;fill:#c84bf033;stroke:#c84bf0}
+#tv .row{font-size:clamp(17px,3vw,36px);padding:8px 0}
+.bibs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bib{border:2px solid #000;text-align:center;padding:10px;break-inside:avoid}.bib b{font-size:64px;display:block}.bib img,.bib canvas{margin:auto}
+</style>
+<script>
+const byId=id=>D.p.find(x=>x.id===id);
+const runUrl=id=>location.origin+location.pathname+'?coureur='+id;
+// Synchronisation sans perte de pointages
+const canon=v=>Array.isArray(v)?(v.length?'['+v.map(canon)+']':''):v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>{const c=canon(v[k]);return c&&k+':'+c}).filter(Boolean)+'}':v==null?'':JSON.stringify(v);
+const eq=(a,b)=>canon(a)===canon(b),clone=v=>JSON.parse(JSON.stringify(v));
+const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v),keyOf=x=>x.id??(x.f?'fin':'cp:'+x.cp);
+function merge(b,l,r){
+ if(eq(l,b))return r;if(eq(r,b))return l;
+ if(Array.isArray(l)&&Array.isArray(r)){if(![...l,...r].every(isObj))return l;
+  const map=a=>new Map((a||[]).filter(Boolean).map(x=>[keyOf(x),x])),B=map(b),L=map(l),R=map(r),out=[];
+  new Set([...R.keys(),...L.keys()]).forEach(k=>{const x=B.get(k),y=L.get(k),z=R.get(k);if(y&&z)out.push(merge(x,y,z));else if(!x)out.push(y||z)});return out}
+ if(isObj(l)&&isObj(r)){const o={};new Set([...Object.keys(r),...Object.keys(l)]).forEach(k=>{const v=merge(b?.[k],l[k],r[k]);if(v!==undefined)o[k]=v});return o}
+ return l;
+}
+const shape=(k,a)=>Object.values(a||[]).filter(Boolean).map(x=>k==='p'?{...x,pass:x.pass||[]}:{...x,races:x.races||[]});
+let syncing=false;
+const canWrite=room=>D.role==='o'&&D.orgReady&&D.room===room;
+async function syncKey(k,room){
+ const url=`${base(roomKey())}/${k}.json`,res=await fetch(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store'});
+ if(!res.ok)throw 0;
+ const raw=await res.json(),remote=shape(k,raw);if(!canWrite(room))return;
+ const local=clone(D[k]),b=D.base?.room===room?D.base[k]||[]:D.base?[]:raw?local:[],merged=merge(b,local,remote);
+ if(!eq(merged,remote)){const w=await fetch(url,{method:'PUT',headers:{'if-match':res.headers.get('ETag')},body:JSON.stringify(merged)});if(!w.ok)return}
+ if(!canWrite(room))return;
+ const next=merge(local,D[k],merged),changed=!eq(next,D[k]);D[k]=next;
+ if(D.base?.room!==room)D.base={room,ev:k==='ev'?[]:clone(local),p:[]};
+ D.base[k]=clone(merged);save(true);if(changed)softDraw();
+}
+pullRemote=async function(manual=false){
+ if(viewer())return pullPublicCatalog();
+ const room=D.room;if(syncing||!D.sync||!canWrite(room))return;syncing=true;
+ try{const res=await fetch(fbEndpoint(),{cache:'no-store'});if(!res.ok)throw 0;const data=await res.json()||{};netData(data);
+  if(!D.base)D.base={room,ev:data.ev?clone(D.ev):[],p:data.p?clone(D.p):[]};
+  for(const k of ['ev','p'])if(canWrite(room)&&(D.base.room!==room||!eq(shape(k,data[k]),D[k])))await syncKey(k,room);
+  syncStatus='Synchronisé'}catch(e){syncStatus='Erreur réseau'}
+ syncing=false;if(manual)draw();
+};
+pushRemote=()=>pullRemote();
+D.mine=D.mine||[];
+const remember=()=>{if(D.isCreator&&D.room&&!D.mine.includes(D.room))D.mine.push(D.room)};remember();
+const create1=createOrgCourse;createOrgCourse=()=>{create1();remember();save(true)};
+const ask1=askJoin;askJoin=async function(){const code=$('#jc').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'');D.base={room:null};
+ if(!D.mine.includes(code))return ask1();
+ Object.assign(D,{room:code,orgReady:true,isCreator:true,perms:null,ev:[],p:[]});MEM={};tab=0;save(true);close_();await pullRemote();draw()};
+
+// Hors parcours à 10 m
+let offAt=0;
+gpsSend=function(id){
+ if(watch==null||!gpsFix||Date.now()-lastPos<5000)return;
+ if(!ROOM[id]){gpsSay('Connexion…');pullPublicCatalog();return}
+ lastPos=Date.now();
+ const g=gpsFix,p=byId(id),t=p&&RE(p.race)?.r.gpx,acc=Math.round(g.coords.accuracy),l={lat:g.coords.latitude,lng:g.coords.longitude,t:g.timestamp||Date.now(),acc};
+ if(t&&started(p)){l.km=progress(t,[l.lat,l.lng],LOC[id]?.km);const d=Math.round(offDist(t,[l.lat,l.lng])*1000);
+  if(acc>15)l.off=LOC[id]?.off||0;else if(d>10){l.off=d;if(!LOC[id]?.off&&Date.now()-offAt>60000){offAt=Date.now();beep(1);alert('Hors parcours : '+d+' m de la trace.')}}}
+ LOC[id]=l;drawMarks();
+ fetch(locUrl(id),{method:'PUT',body:JSON.stringify(l)}).then(x=>gpsSay(x.ok?'Position envoyée, précision '+acc+' m':'Envoi refusé ('+x.status+')')).catch(()=>gpsSay('Pas de réseau'));
+};
+// Trace précise et altitude
+function thin(a){if(a.length<3)return a;const A=a[0],B=a[a.length-1];let m=0,j=0;for(let i=1;i<a.length-1;i++){const d=offDist([A,B],a[i]);if(d>m){m=d;j=i}}
+ if(m<.003&&km(A,B)<.1)return[A,B];if(!j||m<.003)j=a.length>>1;return[...thin(a.slice(0,j+1)).slice(0,-1),...thin(a.slice(j))]}
+readGpx=async function(f){if(!f)return;const x=new DOMParser().parseFromString(await f.text(),'text/xml');let n=[...x.querySelectorAll('trkpt')];if(!n.length)n=[...x.querySelectorAll('rtept')];
+ if(n.length<2)return alert('Aucune trace lisible');gpxTmp=thin(n.map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon'),Math.round(+p.querySelector('ele')?.textContent||0)]));
+ const m=$('#gpxm');if(m)m.textContent='Trace lue : '+cum(gpxTmp).pop().toFixed(2)+' km'};
+function profile(){const g=RE(race)?.r.gpx;if(!g||!g.some(p=>p[2]))return'';
+ const c=cum(g),len=c[c.length-1]||1,el=g.map(p=>p[2]||0),lo=Math.min(...el),span=Math.max(...el)-lo||1,X=k=>k/len*600,Y=e=>140-(e-lo)/span*120;
+ const dots=RE(race).r.end?'':parts(race).filter(p=>LOC[p.id]?.km!=null).map(p=>{const k=LOC[p.id].km,i=Math.max(0,c.findIndex(v=>v>=k));return`<circle cx="${X(k)}" cy="${Y(el[i])}" r="6" style="fill:#0aaeff"/><text x="${X(k)}" y="${Y(el[i])-10}" style="fill:#fff;stroke:none;font-size:14px">${h(p.bib)}</text>`}).join('');
+ return`<div class="c"><div class="m">Profil d’altitude, ${len.toFixed(1)} km</div><svg viewBox="0 0 600 150" preserveAspectRatio="none"><path d="M0 150 ${g.map((p,i)=>'L'+X(c[i])+' '+Y(el[i])).join(' ')} L600 150Z"/>${dots}</svg></div>`}
+const view3=mapView;mapView=()=>view3()+`<div id="prof">${profile()}</div>`;
+const marks3=drawMarks;drawMarks=()=>{marks3();const e=$('#prof');if(e)e.innerHTML=profile()};
+
+// Scan des QR
+let cam=null,scanCp=-1,lastCode='',lastAt=0;
+async function openScan(){
+ if(!window.jsQR||!navigator.mediaDevices)return alert('Scan indisponible (https et connexion nécessaires).');
+ const d=document.createElement('div');d.id='scan';
+ d.innerHTML=`<button onclick="closeScan()">Fermer</button><video playsinline muted></video><select onchange="scanCp=+this.value;lastCode=''"><option value="-1">Arrivée</option>${cpList(RE(race).r).map((c,i)=>`<option value="${i}">${h(c)}</option>`).join('')}</select><p id="scanMsg">Visez le QR code.</p>`;
+ document.body.append(d);scanCp=-1;lastCode='';
+ try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const v=d.querySelector('video');if(!d.isConnected)return closeScan();v.srcObject=cam;await v.play();scanLoop(v,document.createElement('canvas'))}
+ catch(e){closeScan();alert('Autorisez la caméra.')}
+}
+function closeScan(){cam?.getTracks().forEach(t=>t.stop());cam=null;$('#scan')?.remove()}
+function scanLoop(v,c){if(!v.isConnected)return;
+ if(v.videoWidth){c.width=640;c.height=640*v.videoHeight/v.videoWidth;const x=c.getContext('2d');x.drawImage(v,0,0,c.width,c.height);
+  const q=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+  if(q?.data&&(q.data!==lastCode||Date.now()-lastAt>8000)){lastCode=q.data;lastAt=Date.now();scanned(q.data)}}
+ setTimeout(()=>scanLoop(v,c),200)}
+function scanned(t){const id=t.split('coureur=')[1],p=parts(race).find(x=>x.id===id),m=$('#scanMsg'),el=$('#bib');
+ if(!p||!el)return m.textContent='QR inconnu pour cette course.';
+ const n=p.pass.length;el.value=p.bib;mark(scanCp<0?1:0,scanCp);el.blur();
+ m.textContent=(byId(id).pass.length>n?'Enregistré : #':'Non enregistré : #')+p.bib+' '+p.first}
+function makeQR(el,id,size){if(window.QRCode)new QRCode(el,{text:runUrl(id),width:size,height:size})}
+function myQR(){const p=byId(D.me);if(!p)return;$('#rk')?.remove();modal(`<h2>Dossard ${h(p.bib)}</h2><p class="m">Montrez ce code à l’organisateur.</p><div id="qr" style="background:#fff;padding:14px;width:248px;margin:12px auto"></div>`);makeQR($('#qr'),p.id,220)}
+
+// Classement provisoire GPS
+function gpsRank(){const k=p=>LOC[p.id]?.km??-1;
+ return parts(race).filter(p=>!p.dnf&&(fin(p)||started(p))).sort((a,b)=>fin(a)&&fin(b)?time(a)-time(b):fin(a)?-1:fin(b)?1:k(b)-k(a)||b.pass.length-a.pass.length).map((p,i)=>{const x=LOC[p.id];
+  const warn=fin(p)||!x?'':x.off?`<div class="pk">Hors parcours (${x.off} m)</div>`:x.acc>15?'<div class="m">GPS imprécis</div>':'';
+  return`<div class="c row" onclick="seeRunner('${p.id}')"><div><b class="cy">${i+1}</b>&nbsp; #${h(p.bib)} ${h(p.first)} ${h(p.last)}${warn}</div><b>${fin(p)?fmt(time(p)):x?.km!=null?x.km.toFixed(2)+' km':'Pas de GPS'}</b></div>`}).join('')||empty('La course n’est pas encore lancée.')}
+function openRank(){$('#rk')?.remove();const d=document.createElement('div');d.id='rk';d.innerHTML=`<button onclick="this.parentNode.remove()">Fermer</button><h1 style="font-size:24px;margin-top:14px">Classement provisoire GPS</h1><div id="rkl">${gpsRank()}</div>`;document.body.append(d)}
+function seeRunner(id){const l=LOC[id];if(!l)return;$('#rk')?.remove();tab=D.role==='c'?2:5;draw();map?.setView([l.lat,l.lng],16)}
+
+// Écran géant
+function openTV(){const d=document.createElement('div');d.id='tv';document.body.append(d);tvDraw()}
+function tvDraw(){const d=$('#tv'),x=RE(race);if(!d||!x)return;const{r,e}=x;
+ const row=(p,n)=>`<div class="row"><span>${n} #${h(p.bib)} ${h(p.first)} ${h(p.last)}</span><b>${fmt(time(p))}</b></div>`;
+ d.innerHTML=`<button onclick="this.parentNode.remove()">Fermer</button><h1>${h(e.name)}, ${h(r.name)}</h1><div class="big cy" style="font-size:9vw">${r.go?fmt((r.end||Date.now())-r.go):'Départ imminent'}</div><h2>Podium</h2>${rank(race).slice(0,3).map((p,i)=>row(p,['🥇','🥈','🥉'][i])).join('')}<h2>Dernières arrivées</h2>${parts(race).filter(fin).sort((a,b)=>fin(b).t-fin(a).t).slice(0,6).map(p=>row(p,'')).join('')}`}
+// Diplôme et dossards
+function diploma(id){const p=byId(id),{r,e}=RE(p.race),c=document.createElement('canvas');c.width=1600;c.height=1130;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,1600,1130);x.strokeStyle='#043a5c';x.lineWidth=30;x.strokeRect(35,35,1530,1060);x.textAlign='center';
+ const t=(s,y,z,col='#021a2b')=>{x.font=`700 ${z}px sans-serif`;x.fillStyle=col;x.fillText(s,800,y,1400)},n=rank(p.race).findIndex(a=>a.id===id)+1;
+ t('Diplôme de finisher',220,90,'#ff3b7f');t(p.first+' '+p.last,430,110);t(e.name+', '+r.name,540,48);t(fmt(time(p)),740,160,'#06557f');if(n)t('Classement général : '+n,860,44);t([e.place,e.date].filter(Boolean).join(', '),990,36);
+ c.toBlob(b=>{shareFile=new File([b],'diplome-'+slug(p.first+' '+p.last)+'.png',{type:'image/png'});modal(`<img src="${c.toDataURL()}" style="width:100%;margin-bottom:10px"><button class="on" onclick="sendImage()">Enregistrer ou partager</button> `)})}
+function printBibs(){const{r,e}=RE(race);$('#pv')?.remove();const d=document.createElement('div');d.id='pv';
+ d.innerHTML=`<div class="np"><button onclick="$('#pv').remove()">Fermer</button> <button onclick="print()">Imprimer</button></div><div class="bibs">${parts(race).map(p=>`<div class="bib">${h(e.name)}, ${h(r.name)}<b>${h(p.bib)}</b>${h(p.first)} ${h(p.last)}<div class="q" data-id="${h(p.id)}"></div></div>`).join('')}</div>`;
+ document.body.append(d);d.querySelectorAll('.q').forEach(q=>makeQR(q,q.dataset.id,130))}
+
+// Boutons, rafraîchissement, ouverture au départ
+const sheet3=sheet;sheet=id=>{sheet3(id);if(fin(byId(id)))$('#md .c')?.insertAdjacentHTML('afterbegin',`<button class="on" onclick="diploma('${id}')">Diplôme</button>`)};
+const draw3=draw;draw=function(){draw3();if($('#nav').style.display==='none'||!RE(race))return;
+ const a=$('#app'),btn=(t,f)=>`<button style="width:100%;margin-bottom:10px" onclick="${f}">${t}</button>`,title=a.querySelector('h1')?.textContent,me=D.role==='c'&&byId(D.me);
+ a.querySelector('h1')?.insertAdjacentHTML('afterend',btn('Classement provisoire GPS','openRank()')+(me?btn('Mon QR code','myQR()'):''));
+ $('#bib')?.insertAdjacentHTML('beforebegin',btn('Scanner un dossard','openScan()'));
+ if(title==='Live')a.insertAdjacentHTML('beforeend',btn('Écran géant','openTV()'));
+ if(title==='Participants')a.insertAdjacentHTML('beforeend',btn('Imprimer les dossards','printBibs()'));
+ if(me&&title==='Moi'&&fin(me))a.insertAdjacentHTML('beforeend',btn('Mon diplôme',`diploma('${h(me.id)}')`))};
+const opened=new Set();
+setInterval(()=>{tvDraw();const l=$('#rkl');if(l)l.innerHTML=gpsRank();const r=RE(race)?.r;
+ if(D.role==='c'&&sel&&r?.go&&!r.end&&!opened.has(r.id+r.go)&&!$('#md')&&!$('#ask')){opened.add(r.id+r.go);openRank()}},1500);
+save(true);draw();pullRemote();
 </script></body></html>
  
