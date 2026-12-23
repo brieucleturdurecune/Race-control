@@ -359,7 +359,7 @@ const setQ=a=>{Q=a;localStorage.setItem('rc_queue',JSON.stringify(a))};
 const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9_:-]/g,'');
 function softDraw(){if(document.activeElement?.matches('#app input,#app textarea')){pending=true;return}draw()}
 addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!document.activeElement?.matches('input,textarea')){pending=false;draw()}},300));
-const liveHTML=()=>`<h2>Passages</h2>${history(parts(race),true)}<h2>Classement</h2>${ranking()}`;
+let liveHTML=()=>`<h2>Passages</h2>${history(parts(race),true)}<h2>Classement</h2>${ranking()}`;
 // Pointages : file d'attente + écriture conditionnelle (plusieurs postes à la fois)
 const same=(a,b)=>a.f?!!b.f:(!b.f&&a.cp===b.cp);
 function applyQ(){Q.filter(q=>q.room===D.room).forEach(q=>{const p=D.p.find(x=>x.id===q.pid);if(p&&!p.pass.some(x=>same(x,q)))p.pass.push({t:q.t,f:q.f,cp:q.cp})})}
