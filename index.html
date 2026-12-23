@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><title>RACE CONTROL</title>
 <meta name="claude:search" content="RACE CONTROL est une application de chronométrage de courses : on crée des compétitions, on inscrit les participants, on lance le départ et on enregistre les passages aux points de contrôle et à l’arrivée. Elle affiche le classement en direct, des stats par catégorie et exporte les résultats en Excel, CSV ou PDF. Interface sombre pensée pour mobile, proche d’un chrono de trail ou de course à pied.">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
@@ -58,7 +57,6 @@ nav svg{display:block;margin:0 auto 2px}
 
 #pv{position:fixed;inset:0;z-index:40;background:#fff;color:#000;overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 40px}
 #pv table{width:100%;border-collapse:collapse;margin:6px 0 18px;font-size:13px}#pv th,#pv td{border-bottom:1px solid #ccc;padding:5px 6px;text-align:left}#pv h2{margin:14px 0 4px;font-size:16px}#pv button{background:#eee;color:#000;border-color:#ccc}
-#mapCanvas{height:360px;border-radius:16px;overflow:hidden;background:#20242a}.gpsLegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#aaa;margin:8px 0}
 @media print{body>*:not(#pv){display:none!important}body{background:#fff!important;padding:0!important}#pv{position:static;overflow:visible;padding:0}.np{display:none!important}}
 </style></head><body><div id="topNotif"></div><main id="app"></main><nav id="nav"></nav>
 <script>
@@ -78,7 +76,7 @@ const ALL_PERMS={
 };
 const defaultPerms=()=>({chrono:true,participants:true,events:false,settings:false,chat:true});
 
-let D={ev:[],p:[],fav:[],role:null,orgReady:false,isCreator:false,perms:defaultPerms(),orgName:'',room:'',sync:true,chat:[],gps:{},runnerId:null},
+let D={ev:[],p:[],fav:[],role:null,orgReady:false,isCreator:false,perms:defaultPerms(),orgName:'',room:'',sync:true,chat:[]},
 tab=0,race=null,filt='Tous',q='',syncStatus='Prêt',lastRemote='',lastChatSig='',pendingReq=null,joinPoll=null,
 aiLog=[{from:'ai',text:'Bonjour ! Posez-moi une question sur un coureur (ex. « où en est le dossard 12 ? » ou « quel est le temps de Dupont ? »), sur le classement ou sur l’état de la course.'}];
 try{D=Object.assign(D,JSON.parse(localStorage.getItem(K)))}catch(e){}
@@ -88,7 +86,7 @@ const hasPerm=k=>D.isCreator||(D.role==='o'&&D.orgReady&&!!D.perms?.[k]);
 const roomKey=()=>'racecontrol_room_'+(D.room||'').replace(/[^a-zA-Z0-9_-]/g,'_');
 const save=(fromRemote=false)=>{
  try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('Sauvegarde impossible')}
-  if(!fromRemote&&D.sync&&D.room&&(D.role!=='o'||D.orgReady)){if(D.role==='r')pushGpsRemote();else pushRemote();}
+ if(!fromRemote&&D.sync&&D.room&&(D.role!=='o'||D.orgReady))pushRemote();
 };
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -98,15 +96,7 @@ const newRace=name=>({id:uid(),name,mode:'mass',int:30,gap:0,time:'09:00',cats:'
 D.ev.forEach(e=>{if(!Array.isArray(e.races)||!e.races.length)e.races=[newRace(e.name||'Course')]});
 const cpList=r=>(r.cps??'CP1, CP2').split(',').map(x=>x.trim()).filter(Boolean);
 const open_=(id,i)=>{race=id;filt='Tous';go(i)};
-
 const parts=id=>D.p.filter(p=>p.race===id);
-const myRunner=()=>D.p.find(p=>p.id===D.runnerId)||null;
-const gpsForRace=id=>Object.values(D.gps||{}).filter(x=>x&&x.race===id&&x.share&&Date.now()-(x.t||0)<120000);
-let gpsWatch=null,leafMap=null;
-function hav(a,b){const R=6371000,rad=Math.PI/180,d1=(b.lat-a.lat)*rad,d2=(b.lng-a.lng)*rad,q=Math.sin(d1/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(d2/2)**2;return 2*R*Math.asin(Math.sqrt(q))}
-function trackProgress(lat,lng,coords){if(!coords||coords.length<2)return null;let best=Infinity,along=0,total=0,bestAlong=0;const seg=[];for(let i=1;i<coords.length;i++){const d=hav({lat:coords[i-1][0],lng:coords[i-1][1]},{lat:coords[i][0],lng:coords[i][1]});seg.push(d);total+=d}for(let i=1;i<coords.length;i++){const a=coords[i-1],b=coords[i],mean=Math.cos((lat+a[0]+b[0])/3*Math.PI/180),x=(lng-a[1])*mean,y=lat-a[0],dx=(b[1]-a[1])*mean,dy=b[0]-a[0],den=dx*dx+dy*dy,t=den?Math.max(0,Math.min(1,(x*dx+y*dy)/den)):0,dist=Math.hypot(x-dx*t,y-dy*t)*111320;if(dist<best){best=dist;bestAlong=along+seg[i-1]*t}along+=seg[i-1]}return {metres:bestAlong,total,offTrack:best}}
-function parseGPX(txt){const doc=new DOMParser().parseFromString(txt,'application/xml');if(doc.querySelector('parsererror'))throw Error('GPX invalide');const pts=[...doc.querySelectorAll('trkpt, rtept')].map(n=>[+n.getAttribute('lat'),+n.getAttribute('lon')]).filter(x=>x.every(Number.isFinite));if(pts.length<2)throw Error('Le GPX ne contient pas assez de points');return pts}
-
 
 function startOf(p){
  const found=RE(p.race);
@@ -158,17 +148,7 @@ function renderTopNotif(){
  </div>`;
 }
 
-
-function gpsView(){const r=race?RE(race)?.r:null,locs=race?gpsForRace(race):[],coords=r?.gpxCoords||[],order=locs.map(x=>({...x,prog:trackProgress(x.lat,x.lng,coords)})).filter(x=>x.prog).sort((a,b)=>b.prog.metres-a.prog.metres);return `${race?picker():''}<div class="c"><b>Suivi GPS en direct</b><div class="m">OpenStreetMap · Positions partagées volontairement par les coureurs</div><div id="mapCanvas" style="margin-top:12px"></div><div class="gpsLegend"><span>🔵 Coureurs en direct</span><span>🟣 Tracé GPX</span><span>🟠 Checkpoints</span></div><div class="m">Le suivi peut être suspendu si le téléphone est verrouillé ou si le navigateur passe en arrière-plan.</div></div><div class="c"><b>ClassementGPS</b><div class="m">Indicatif, calculé selon la progression estimée sur le GPX. Ne modifie jamais le classement officiel.</div>${order.length?order.map((x,i)=>`<div class="row"><div><b>${i+1}. #${h(x.bib||'?')} ${h(x.name||'')}</b><div class="m">${Math.round(x.prog.metres)} m parcourus · ${Math.round(x.prog.offTrack)} m du tracé</div></div><span class="cy">${Math.round(100*x.prog.metres/Math.max(1,x.prog.total))}%</span></div>`).join(''):empty(coords.length?'Aucune position GPS partagée pour le moment.':'Ajoutez un tracé GPX dans les réglages de la course.')}</div>`}
-function initGpsMap(){const el=$('#mapCanvas');if(!el||!window.L)return;try{leafMap?.remove()}catch(_){}leafMap=L.map(el).setView([46.5,2.5],6);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(leafMap);const r=RE(race)?.r,coords=r?.gpxCoords||[],bounds=[];if(coords.length){L.polyline(coords,{color:'#c84bf0',weight:5}).addTo(leafMap);bounds.push(...coords)}Object.entries(r?.cpCoords||{}).forEach(([name,c])=>{if(Number.isFinite(c.lat)&&Number.isFinite(c.lng)){L.circleMarker([c.lat,c.lng],{radius:7,color:'#ff9f0a'}).addTo(leafMap).bindPopup(h(name));bounds.push([c.lat,c.lng])}});gpsForRace(race).forEach(x=>{L.circleMarker([x.lat,x.lng],{radius:8,color:'#0aaeff',fillOpacity:.9}).addTo(leafMap).bindPopup(`#${h(x.bib||'?')} ${h(x.name||'')}`);bounds.push([x.lat,x.lng])});if(bounds.length)leafMap.fitBounds(bounds,{padding:[20,20],maxZoom:15})}
-function runnerCourses(){const me=myRunner();if(!me)return `<div class="c"><b>Associer mon profil coureur</b><p class="m">Entrez le code de course, votre dossard et votre nom pour retrouver votre fiche.</p><button class="on" onclick="linkRunner()">Associer mon dossard</button></div>`;const info=RE(me.race);return `<div class="c"><b>${h(info?.e?.name||'Course')} — ${h(info?.r?.name||'')}</b><div class="m">Dossard #${h(me.bib)} · ${h(me.first)} ${h(me.last)}</div><div class="big cy">${live(me)}</div><div class="m">${stat(me)}</div></div><button class="on" onclick="go(1)">Voir mes résultats</button>`}
-function runnerResults(){const me=myRunner();return me?`<div class="c"><h2 style="margin-top:0">Mes résultats</h2><b>#${h(me.bib)} ${h(me.first)} ${h(me.last)}</b><div class="big cy">${fin(me)?fmt(time(me)):'En cours'}</div>${(me.pass||[]).map(x=>`<div class="row"><span>${x.f?'Arrivée':h(x.cp||'Pointage')}</span><span>${fmt(x.t-startOf(me))}</span></div>`).join('')||empty('Aucun pointage.')}</div>`:empty('Associez votre dossard depuis « Mes courses ».')}
-function runnerProfile(){const me=myRunner();return `<div class="c"><b>Mon profil coureur</b>${me?`<p>${h(me.first)} ${h(me.last)} · Dossard #${h(me.bib)}</p>`:'<p class="m">Aucun dossard associé.</p>'}<button onclick="linkRunner()">Associer / changer de dossard</button><hr style="border-color:#333;margin:14px 0"><label class="row"><span>Partager ma position GPS</span><input style="width:auto;margin:0" type="checkbox" ${me&&D.gps?.[me.id]?.share?'checked':''} onchange="toggleRunnerGps(this.checked)"></label><p class="m">Votre position est visible dans les trois profils uniquement lorsque ce partage est activé.</p><button onclick="setRole(null)">Changer de profil</button></div>`}
-function linkRunner(){modal(`<h2>Associer mon dossard</h2><p class="m">Sélectionnez une course, puis saisissez le dossard et le nom de famille.</p><select id="runnerRace">${races().map(({r,e})=>`<option value="${r.id}">${h(e.name)} — ${h(r.name)}</option>`).join('')}</select><input id="runnerBib" placeholder="Numéro de dossard"><input id="runnerLast" placeholder="Nom de famille"><button class="on" style="width:100%" onclick="confirmRunnerLink()">Associer</button>`)}
-function confirmRunnerLink(){const id=$('#runnerRace')?.value,bib=$('#runnerBib')?.value.trim(),last=$('#runnerLast')?.value.trim().toLowerCase(),p=parts(id).find(x=>x.bib===bib&&String(x.last).toLowerCase()===last);if(!p)return alert('Aucun participant correspondant. Vérifiez le dossard et le nom.');D.runnerId=p.id;D.room=RE(id)?.e?._roomCode||D.room;race=id;save(true);close_();draw()}
-function toggleRunnerGps(on){const p=myRunner();if(!p)return alert('Associez d’abord votre dossard.');if(!navigator.geolocation)return alert('Géolocalisation indisponible sur cet appareil.');if(!on){if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;D.gps[p.id]={...(D.gps[p.id]||{}),share:false,t:Date.now()};save();draw();return}gpsWatch=navigator.geolocation.watchPosition(pos=>{D.gps[p.id]={race:p.race,bib:p.bib,name:(p.first+' '+p.last).trim(),lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy,t:Date.now(),share:true};save()},err=>alert('GPS : '+err.message),{enableHighAccuracy:true,maximumAge:5000,timeout:15000});D.gps[p.id]={...(D.gps[p.id]||{}),race:p.race,bib:p.bib,share:true,t:Date.now()};save();draw()}
-async function scanNfc(mode){if(!('NDEFReader'in window))return alert('NFC Web non disponible. Il faut un navigateur compatible, généralement Android/Chrome en HTTPS, et un badge NDEF compatible.');try{const reader=new NDEFReader();await reader.scan();reader.onreading=e=>{const rec=e.message.records.find(x=>x.recordType==='text');if(!rec)return alert('Badge sans identifiant texte NDEF.');const id=new TextDecoder(rec.encoding||'utf-8').decode(rec.data).trim();if(mode==='bind'){const inp=$('#nfcValue');if(inp)inp.value=id;alert('Badge lu. Enregistrez le participant pour associer le badge.')}else{const p=D.p.find(x=>x.race===race&&x.nfc===id);if(!p)return alert('Badge non associé à un participant.');if(confirm(`Dossard ${p.bib} — ${p.first} ${p.last}\\nValider le passage ?`)){const inp=$('#bib');if(inp)inp.value=p.bib;mark(0,0)}}}}catch(e){alert('Lecture NFC impossible : '+e.message)}}
- function chatView(){
+function chatView(){
  if(!hasPerm('chat'))return empty('Vous n’avez pas l’autorisation d’accéder au chat d’équipe.');
  const msgs=Array.isArray(D.chat)?D.chat:[];
  const myId=devId();
@@ -270,7 +250,93 @@ function answerAi(raw){
  const elapsed=fin(p)?fmt(time(p)):(st==='En course'?fmt(Date.now()-startOf(p)):'—');
  return `Dossard #${p.bib} — ${p.first||''} ${p.last}\n• Catégorie : ${p.cat} (${p.sex})\n• Statut : ${st}\n• Temps : ${elapsed}${pos>=0?`\n• Classement : ${pos+1}e / ${rkAll.length}`:''}\n• Passages : ${passes.length?passes.join(' · '):'Aucun passage enregistré'}`;
 }
-   if(!code)return alert('Veuillez entrer un code valide.');
+
+function draw(){
+ const org=D.role==='o';
+ if(!RE(race))race=races()[0]?.r.id;
+ document.body.className=(!D.role||(org&&!D.orgReady))?'home':'';
+ if(!D.role){
+  $('#topNotif').innerHTML='';
+  $('#nav').style.display='none';
+  $('#app').innerHTML=`<h1>Bienvenue sur<br>RACE CONTROL</h1><p class="m">Comment souhaitez-vous utiliser l’application ?</p>${[['o',1,'Organisateur','Gérez et chronométrez vos courses.'],['s',4,'Spectateur','Suivez les courses et les classements.']].map(x=>`<button class="choice" onclick="setRole('${x[0]}')">${icon(x[1])}<span><b>${x[2]}</b><span class="m">${x[3]}</span></span></button>`).join('')}`;
+  return;
+ }
+ if(org&&!D.orgReady){
+  $('#topNotif').innerHTML='';
+  $('#nav').style.display='none';
+  $('#app').innerHTML=`<h1>Espace<br>Organisateur</h1><p class="m">Créez une nouvelle course avec un code secret unique ou rejoignez une course existante.</p>
+  <button class="choice" onclick="createOrgCourse()">${icon(1)}<span><b>Créer une course</b><span class="m">Génère un code secret aléatoire pour votre course.</span></span></button>
+  <button class="choice" onclick="joinOrgCourse()">${icon(2)}<span><b>Rejoindre une course</b><span class="m">Demande l’autorisation au créateur avec le code secret.</span></span></button>
+  <button style="margin-top:16px;width:100%" onclick="setRole(null)">Retour</button>`;
+  return;
+ }
+ renderTopNotif();
+ const N=org?[[0,'Dashboard'],[1,'Live'],[2,'Participants'],[8,'Chat'],[9,'IA'],[5,'Settings']]:[[6,'Accueil'],[1,'Live'],[5,'Résultats'],[3,'Événements'],[9,'IA']];
+ $('#nav').style.display='flex';$('#nav').innerHTML=N.map((n,i)=>`<button class="${i===tab?'a':''}" onclick="go(${i})">${icon(n[0])}${n[1]}</button>`).join('');
+ const none=!race&&(org?tab===1||tab===2:tab===1||tab===2);let b='';
+ if(none)b=empty('Aucune course. Créez d’abord un événement et une course.');
+ else if(org){
+  if(tab===0)b=orgCodeCard()+stats()+`<h2>Compétitions</h2>${D.ev.length?events(true):(hasPerm('events')?'<button class="on" onclick="evForm()">Créer une compétition</button>':empty('Aucune compétition.'))}<h2>Derniers passages</h2>${history(D.p)}`;
+  if(tab===1){const{r}=RE(race);b=picker()+(hasPerm('chrono')?`${startCard(r)}<div class="c"><div class="m">Temps de course</div><div class="big cy" style="font-size:44px" ${r.go?'data-s="'+r.go+'"':''}>00:00:00.0</div><button class="on" style="width:100%" onclick="start()">${r.go?'Relancer le départ':'Lancer le départ'}</button></div><input id="bib" inputmode="numeric" placeholder="Numéro de dossard (Entrée = Arrivée)" style="font-size:24px;text-align:center"><div class="g">${cpList(r).map((c,i)=>`<button style="background:#c818e8" onclick="mark(0,${i})">${h(c)}</button>`).join('')}<button style="background:#ff3b7f" onclick="mark(1)">Arrivée</button></div><br><button onclick="editCps()">Modifier les points de passage</button>`:`<div class="c"><div class="m">Temps de course</div><div class="big cy" style="font-size:44px" ${r.go?'data-s="'+r.go+'"':''}>00:00:00.0</div></div>`)+`<h2>Passages</h2>${history(parts(race),true)}<h2>Classement</h2>${ranking()}`+(hasPerm('settings')?`<button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button>`:'')}
+  if(tab===2)b=picker()+(hasPerm('participants')?`<div class="chips"><button class="on" onclick="pForm()">+ Ajouter</button><button onclick="imp()">Importer</button><button onclick="editCats()">Catégories</button></div>`:empty('Mode lecture seule sur les participants.'))+`<div class="c list">${parts(race).sort((a,b)=>a.bib-b.bib).map(p=>line(p,null,`<span class="m">${clock(startOf(p))}</span>`)).join('')||'<span class="m">Aucun participant.</span>'}</div>`;
+  if(tab===3)b=chatView();
+  if(tab===4)b=aiView();
+  if(tab===5)b=orgCodeCard()+(hasPerm('settings')?`<div class="c">${picker()}<button class="on" style="width:100%" onclick="xlsx()">Exporter les résultats</button></div><div class="c"><button onclick="D.mute=!D.mute;save();draw()">Bip et vibration : ${D.mute?'désactivés':'activés'}</button></div>`:'')+`<div class="c"><button onclick="leaveOrgCourse()">Quitter ou changer de course</button></div><div class="c"><button onclick="setRole(null)">Changer de profil</button></div>`;
+ }else{
+  if(tab===0)b=search()+events()+`<button onclick="setRole(null)">Changer de profil</button>`;
+  if(tab===1)b=picker()+`<div class="c list">${parts(race).map(p=>line(p)).join('')||'<span class="m">Aucun participant.</span>'}</div><h2>Derniers passages</h2>${history(parts(race))}`;
+  if(tab===2)b=picker()+`<input placeholder="Nom ou dossard" oninput="find(this.value)"><div id="found" class="list"></div>`+ranking();
+  if(tab===3)b=events();
+  if(tab===4)b=aiView();
+ }
+ $('#app').innerHTML=`<h1>${N[tab][1]}</h1>`+b;
+ const bibEl=$('#bib');
+ if(bibEl)bibEl.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();mark(1)}};
+ const cf=$('#chatForm');
+ if(cf)cf.onsubmit=e=>{e.preventDefault();sendChat($('#chatInp').value)};
+ const cb=$('#chatFeed');
+ if(cb)cb.scrollTop=cb.scrollHeight;
+ const af=$('#aiForm');
+ if(af)af.onsubmit=e=>{e.preventDefault();const inp=$('#aiInp');const val=(inp.value||'').trim();if(!val)return;inp.value='';aiLog.push({from:'user',text:val});aiLog.push({from:'ai',text:answerAi(val)});draw()};
+ const ah=$('#aiHistory');
+ if(ah)ah.scrollTop=ah.scrollHeight;
+}
+
+function createOrgCourse(){
+ modal(`<h2>Créer une course</h2><p class="m" style="margin-bottom:10px">Veuillez entrer votre nom (il apparaîtra dans le chat et lors des demandes d’accès) :</p><form id="cf"><label class="m">Votre nom<input id="orgCreatorName" value="" placeholder="Écrivez votre nom ici" required></label><button class="on" style="width:100%">Générer le code et créer</button></form><br>`);
+ $('#cf').onsubmit=e=>{
+  e.preventDefault();
+  const nom=($('#orgCreatorName').value||'').trim();
+  if(!nom)return alert('Merci d’indiquer votre nom.');
+  const code=genCode();
+  D.orgName=nom;
+  D.room=code;
+  D.isCreator=true;
+  D.perms=defaultPerms();
+  D.orgReady=true;
+  D.ev=[];
+  D.p=[];
+  D.chat=[{id:uid(),system:true,text:`Course créée par ${nom} (code ${code})`,t:Date.now()}];
+  lastRemote='';
+  lastChatSig='';
+  pendingReq=null;
+  race=null;
+  tab=0;
+  save();
+  draw();
+  evForm();
+ };
+}
+
+function joinOrgCourse(){
+ if(joinPoll){clearInterval(joinPoll);joinPoll=null}
+ modal(`<h2>Rejoindre une course</h2><p class="m" style="margin-bottom:10px">Indiquez votre nom et le code secret de la course. Le créateur recevra une notification pour choisir vos autorisations.</p><form id="jf"><label class="m">Votre nom<input id="joinName" value="" placeholder="Écrivez votre nom ici" required></label><label class="m">Code secret<input id="joinCode" placeholder="Ex. A8K9P2" style="text-transform:uppercase;font-size:22px;text-align:center;letter-spacing:2px" required></label><div id="joinWait" class="m" style="margin-bottom:8px"></div><button class="on" id="joinBtn" style="width:100%">Demander l’accès</button></form><br>`);
+ $('#jf').onsubmit=async e=>{
+  e.preventDefault();
+  const name=($('#joinName').value||'').trim();
+  const code=($('#joinCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'');
+  if(!name)return alert('Merci d’indiquer votre nom.');
+  if(!code)return alert('Veuillez entrer un code valide.');
   const rk='racecontrol_room_'+code;
   const reqId=devId()+'_'+Date.now().toString(36);
   try{
@@ -359,7 +425,8 @@ function leaveOrgCourse(){
  save(true);
  draw();
 }
- function copyCode(){
+
+function copyCode(){
  if(!D.room)return;
  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(D.room).then(()=>alert('Code copié : '+D.room)).catch(()=>alert('Code : '+D.room))}
  else alert('Code : '+D.room);
@@ -381,7 +448,7 @@ function setRole(r){
  tab=0;q='';
  save(true);
  draw();
- if(r==='s'||r==='r')pullPublicCatalog();
+ if(r==='s')pullPublicCatalog();
 }
 function find(v){v=v.toLowerCase();$('#found').innerHTML=v?parts(race).filter(p=>(p.first+' '+p.last).toLowerCase().includes(v)||p.bib===v).map(p=>line(p)).join(''):''}
 function ask(t,fn){$('#ask')?.remove();const d=document.createElement('div');d.id='ask';d.style='position:fixed;inset:0;background:#000c;z-index:30;display:flex;align-items:center;justify-content:center;padding:18px';d.innerHTML=`<div class="c" style="max-width:420px;width:100%;margin:0"><p style="margin-bottom:14px">${h(t)}</p><div class="chips" style="margin:0"><button class="on" id="ay">Confirmer</button><button id="an">Annuler</button></div></div>`;document.body.append(d);$('#an').onclick=()=>d.remove();$('#ay').onclick=()=>{d.remove();fn()}}
@@ -392,20 +459,25 @@ const F=(n,l,v='',t='text')=>`<label class="m">${l}<input name="${n}" type="${t}
 function form(title,fields,ok){modal(`<h2>${title}</h2><form id="f">${fields}<button class="on">Enregistrer</button></form><br>`);$('#f').onsubmit=e=>{e.preventDefault();if(ok(Object.fromEntries(new FormData(e.target)))!==false){save();close_();draw()}}}
 function evForm(id){if(!hasPerm('events'))return alert('Autorisation requise');const e=D.ev.find(x=>x.id===id)||{};form('Compétition',F('name','Nom',e.name)+F('date','Date',e.date,'date')+F('place','Lieu',e.place)+F('disc','Discipline',e.disc),v=>{if(!v.name||!v.date){alert('Nom et date requis');return false}if(id)Object.assign(e,v);else{const r=newRace(v.name);D.ev.push({...v,id:uid(),races:[r]});race=r.id;tab=2}})}
 function raceForm(eid,id){if(!hasPerm('events'))return alert('Autorisation requise');const e=D.ev.find(x=>x.id===eid),r=e.races.find(x=>x.id===id)||{mode:'mass',int:30,gap:0,time:'09:00'};
- form('Course',F('name','Nom',r.name)+F('time','Heure de départ',r.time,'time')+`<select name="mode"><option value="mass">Mass start</option><option value="stag" ${r.mode==='stag'?'selected':''}>Départ décalé</option></select>`+F('int','Intervalle entre départs (s)',r.int,'number')+F('gap','Écart entre vagues (s)',r.gap,'number')+F('cats','Catégories (séparées par ,)',r.cats||'Senior, Master')+F('cps','Checkpoints (séparés par ,)',r.cps??'CP1, CP2')+`<label class="m">Tracé GPX (facultatif)<input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"><span class="m">${r.gpxName?'Actuel : '+h(r.gpxName):'Choisir un fichier .gpx'}</span></label>`,v=>{if(!v.name||!v.time){alert('Nom et heure requis');return false}v.int=+v.int;v.gap=+v.gap;const file=$('#gpxFile')?.files?.[0];const done=txt=>{try{if(txt){v.gpxText=txt;v.gpxCoords=parseGPX(txt);v.gpxName=file?.name||'trace.gpx'}if(id)Object.assign(r,v);else e.races.push({...v,id:uid()});save();close_();draw()}catch(err){alert(err.message)}};if(file){const fr=new FileReader();fr.onload=()=>done(String(fr.result));fr.onerror=()=>alert('Lecture du GPX impossible');fr.readAsText(file);return false}if(id){v.gpxText=r.gpxText;v.gpxCoords=r.gpxCoords;v.gpxName=r.gpxName;Object.assign(r,v)}else e.races.push({...v,id:uid()})})}
+ form('Course',F('name','Nom',r.name)+F('time','Heure de départ',r.time,'time')+`<select name="mode"><option value="mass">Mass start</option><option value="stag" ${r.mode==='stag'?'selected':''}>Départ décalé</option></select>`+F('int','Intervalle entre départs (s)',r.int,'number')+F('gap','Écart entre vagues (s)',r.gap,'number')+F('cats','Catégories (séparées par ,)',r.cats||'Senior, Master')+F('cps','Checkpoints (séparés par ,)',r.cps??'CP1, CP2'),v=>{if(!v.name||!v.time){alert('Nom et heure requis');return false}v.int=+v.int;v.gap=+v.gap;id?Object.assign(r,v):e.races.push({...v,id:uid()})})}
 function delEv(id){if(!hasPerm('events'))return alert('Autorisation requise');ask('Supprimer cette compétition et ses participants ?',()=>{const ids=D.ev.find(e=>e.id===id).races.map(r=>r.id);D.p=D.p.filter(p=>!ids.includes(p.race));D.ev=D.ev.filter(e=>e.id!==id);save();draw()})}
 function add(v){v.bib=String(v.bib).trim();if(!v.bib||!v.last||parts(race).some(p=>p.bib===v.bib&&p.id!==v.id))return false;
  regCat(v.cat);D.p.push({...v,id:uid(),race,wave:+v.wave||1,slot:Math.max(-1,...parts(race).map(p=>p.slot))+1,pass:[]});return true}
 function pForm(id){if(!hasPerm('participants'))return alert('Autorisation requise');const p=D.p.find(x=>x.id===id)||{sex:'H',wave:1},cats=catList(RE(race).r);
- form('Participant',F('bib','Dossard',p.bib)+F('first','Prénom',p.first)+F('last','Nom',p.last)+`<select name="sex">${['H','F'].map(s=>`<option ${p.sex===s?'selected':''}>${s}</option>`)}</select><label class="m">Catégorie (choisir ou taper une nouvelle)<input name="cat" list="cl" value="${h(p.cat||cats[0]||'')}"></label><datalist id="cl">${cats.map(c=>`<option value="${h(c)}">`).join('')}</datalist>`+F('wave','Vague',p.wave,'number')+F('start','Heure individuelle (facultatif)',p.start,'time')+`<label class="m">Identifiant badge NFC<input id="nfcValue" name="nfc" value="${h(p.nfc||'')}" placeholder="Lire un badge compatible"></label><button type="button" onclick="scanNfc('bind')">Lire / associer un badge NFC</button>`,v=>{v.cat=(v.cat||'').replace(/,/g,' ').trim()||cats[0]||'Senior';regCat(v.cat);if(id){if(!v.bib||parts(race).some(x=>x.bib===v.bib&&x.id!==id)){alert('Dossard vide ou déjà pris');return false}v.wave=+v.wave||1;Object.assign(p,v)}else if(!add(v)){alert('Nom requis et dossard unique');return false}})}
+ form('Participant',F('bib','Dossard',p.bib)+F('first','Prénom',p.first)+F('last','Nom',p.last)+`<select name="sex">${['H','F'].map(s=>`<option ${p.sex===s?'selected':''}>${s}</option>`)}</select><label class="m">Catégorie (choisir ou taper une nouvelle)<input name="cat" list="cl" value="${h(p.cat||cats[0]||'')}"></label><datalist id="cl">${cats.map(c=>`<option value="${h(c)}">`).join('')}</datalist>`+F('wave','Vague',p.wave,'number')+F('start','Heure individuelle (facultatif)',p.start,'time'),v=>{v.cat=(v.cat||'').replace(/,/g,' ').trim()||cats[0]||'Senior';regCat(v.cat);if(id){if(!v.bib||parts(race).some(x=>x.bib===v.bib&&x.id!==id)){alert('Dossard vide ou déjà pris');return false}v.wave=+v.wave||1;Object.assign(p,v)}else if(!add(v)){alert('Nom requis et dossard unique');return false}})}
 function imp(){if(!hasPerm('participants'))return alert('Autorisation requise');form('Importer',`<p class="m">Une ligne par coureur :<br>dossard;prénom;nom;H/F;catégorie;vague;heure</p><textarea name="t" rows="8"></textarea>`,v=>{let n=0,x=0;v.t.split('\n').filter(l=>l.trim()).forEach(l=>{const[bib,first,last,sex='H',cat='Senior',wave=1,start='']=l.split(/[;\t]/).map(s=>s.trim());add({bib:bib||'',first,last,sex:sex.toUpperCase(),cat,wave,start})?n++:x++});alert(n+' importés, '+x+' rejetés')})}
 function start(){if(!hasPerm('chrono'))return alert('Autorisation requise');const{r}=RE(race);const d=r.mode==='stag'?'échelonné, '+r.int+' s entre coureurs':'mass start';
  const go=()=>{r.go=Date.now();save();draw()};
  r.go?ask('Relancer le départ ('+d+') ? Tous les temps seront recalculés à partir de maintenant.',go):go()}
- const cpRow=(n='',c={})=>`<div class="cp" style="padding:8px 0;border-bottom:1px solid #333"><input data-old="${h(n)}" value="${h(n)}" placeholder="Nom du point"><div class="g"><input data-lat type="number" step="any" value="${c.lat??''}" placeholder="Latitude (facultatif)"><input data-lng type="number" step="any" value="${c.lng??''}" placeholder="Longitude (facultatif)"></div><button onclick="this.parentNode.remove()">Retirer</button></div>`;
-function editCps(){if(!hasPerm('chrono'))return alert('Autorisation requise');modal(`<h2>Points de passage</h2><div id="cps">${cpList(RE(race).r).map(n=>cpRow(n,RE(race).r.cpCoords?.[n]||{})).join('')}</div><div class="chips"><button onclick="$('#cps').insertAdjacentHTML('beforeend',cpRow())">+ Ajouter un point</button><button class="on" onclick="saveCps()">Enregistrer</button></div>`)}
-function saveCps(){const rows=[...document.querySelectorAll('.cp')],l=rows.map(el=>({old:el.querySelector('[data-old]').dataset.old,name:el.querySelector('[data-old]').value.replace(/,/g,' ').trim(),lat:parseFloat(el.querySelector('[data-lat]').value),lng:parseFloat(el.querySelector('[data-lng]').value)})).filter(x=>x.name),names=l.map(x=>x.name);if(new Set(names).size<names.length)return alert('Deux points portent le même nom');const map=new Map(l.map(x=>[x.old,x.name]));parts(race).forEach(p=>p.pass.forEach(x=>{if(!x.f&&map.has(x.cp))x.cp=map.get(x.cp)}));const r=RE(race).r;r.cps=names.join(', ');r.cpCoords=Object.fromEntries(l.filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lng)).map(x=>[x.name,{lat:x.lat,lng:x.lng}]));save();close_();draw()}
-function mark(f,i){if(!hasPerm('chrono'))return alert('Autorisation requise');const bib=$('#bib')?.value.trim()||'';const cp=f?'':cpList(RE(race).r)[i];const t=Date.now(),p=parts(race).find(p=>p.bib===bib);const err=!RE(race).r.go?'Le départ n’a pas encore été lancé':!p?'Dossard inconnu':p.dnf?'Coureur en abandon':fin(p)?'Doublon : déjà arrivé':t<startOf(p)?'Coureur pas encore parti':p.pass.some(x=>x.cp===cp||t-x.t<5000)?'Doublon : passage trop rapproché':'';if(err)return alert(err);p.pass.push({t,f,cp});beep(f);save();draw();setTimeout(()=>{const el=$('#bib');if(el){el.value='';el.focus({preventScroll:true});}},120)}
+const cpRow=(n='')=>`<div class="row cp" style="align-items:flex-start"><input data-old="${h(n)}" value="${h(n)}" placeholder="Nom du point"><button onclick="this.parentNode.remove()">Retirer</button></div>`;
+function editCps(){if(!hasPerm('chrono'))return alert('Autorisation requise');modal(`<h2>Points de passage</h2><div id="cps">${cpList(RE(race).r).map(cpRow).join('')}</div><div class="chips"><button onclick="$('#cps').insertAdjacentHTML('beforeend',cpRow())">+ Ajouter un point</button><button class="on" onclick="saveCps()">Enregistrer</button></div>`)}
+function saveCps(){const l=[...document.querySelectorAll('.cp input')].map(e=>[e.dataset.old,e.value.replace(/,/g,' ').trim()]).filter(x=>x[1]),names=l.map(x=>x[1]);
+ if(new Set(names).size<names.length)return alert('Deux points portent le même nom');
+ const map=new Map(l.filter(x=>x[0]));parts(race).forEach(p=>p.pass.forEach(x=>{if(!x.f&&map.has(x.cp))x.cp=map.get(x.cp)}));
+ RE(race).r.cps=names.join(', ');save();close_();draw()}
+function mark(f,i){if(!hasPerm('chrono'))return alert('Autorisation requise');const cp=f?'':cpList(RE(race).r)[i];const t=Date.now(),bib=$('#bib').value.trim(),p=parts(race).find(p=>p.bib===bib);
+ const err=!RE(race).r.go?'Le départ n’a pas encore été lancé':!p?'Dossard inconnu':p.dnf?'Coureur en abandon':fin(p)?'Doublon : déjà arrivé':t<startOf(p)?'Coureur pas encore parti':p.pass.some(x=>x.cp===cp||t-x.t<5000)?'Doublon : passage trop rapproché':'';
+ if(err)return alert(err);p.pass.push({t,f,cp});beep(f);save();draw();$('#bib').focus()}
 function undo(id,i){if(!hasPerm('chrono'))return alert('Autorisation requise');ask('Annuler ce passage ?',()=>{D.p.find(p=>p.id===id).pass.splice(i,1);save();draw()})}
 function fix(id,i){if(!hasPerm('chrono'))return alert('Autorisation requise');const x=D.p.find(x=>x.id===id).pass[i];form('Corriger le passage',F('s','Correction en secondes (ex. -2.5 ou 3)',''),v=>{const n=parseFloat((v.s||'').replace(',','.'));if(!n)return false;x.t+=n*1000})}
 function sheet(id){const p=D.p.find(x=>x.id===id),org=D.role==='o';race=p.race;
@@ -449,7 +521,7 @@ function xlsx(){if(!hasPerm('settings'))return alert('Autorisation requise');if(
  const qc=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const cv=([v,s=0])=>v==null?'':typeof v!=='number'?qc(v):s===3||s===2?fmt(v*864e5):s===4?'+'+fmt(v*864e5):String(v);
  XC=new File(['\ufeff'+rows.map(a=>a.map(cv).join(';')).join('\r\n')],XF.name.replace(/\.xlsx$/,'.csv'),{type:'text/csv'});
-  modal(`<h2>Export prêt</h2><p class="m">${h(XF.name)}<br>${list.length} participant(s) · ${st.length} point(s) de contrôle (arrivée comprise)</p><div class="chips"><button class="on" onclick="saveF(XF)">Excel</button><button onclick="saveF(XC)">CSV</button><button onclick="close_();printView()">PDF</button></div>`)}
+ modal(`<h2>Export prêt</h2><p class="m">${h(XF.name)}<br>${list.length} participant(s) · ${st.length} point(s) de contrôle (arrivée comprise)</p><div class="chips"><button class="on" onclick="saveF(XF)">Excel</button><button onclick="saveF(XC)">CSV</button><button onclick="close_();printView()">PDF</button></div>`)}
 async function saveF(f){if(!f)return;try{const d=await window.claude?.use?.('downloads');if(d){await d.save({filename:f.name,data:f});return}}catch(e){if(e&&e.code==='declined')return;if(e&&e.code==='host_unavailable')return alert('Enregistrement impossible ici : ouvrez la page dans un navigateur.')}
  try{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove()}catch(e){}}
 function printView(){const{r,e}=RE(race),ps=parts(race),all=rank(race),cats=[...new Set(ps.map(p=>p.cat))];$('#pv')?.remove();
@@ -466,12 +538,11 @@ const startCard=r=>`<div class="c"><div class="m">Type de départ</div><div clas
 function setMode(m){if(!hasPerm('chrono'))return alert('Autorisation requise');const{r}=RE(race);if(r.mode===m)return;const ok=()=>{r.mode=m;save();draw()};r.go?ask('Les heures de départ de tous les coureurs vont être recalculées. Continuer ?',ok):ok()}
 function setInt(v){if(!hasPerm('chrono'))return alert('Autorisation requise');RE(race).r.int=Math.max(0,+v||0);save();draw()}
 
-async function pushGpsRemote(){if(!D.sync||!D.room||D.role!=='r')return;const p=myRunner();if(!p)return;try{const entry=D.gps?.[p.id];if(!entry)return;await fetch(`${FB_URL}/rooms/${encodeURIComponent(roomKey())}/state/gps/${encodeURIComponent(p.id)}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(entry)})}catch(e){syncStatus='Erreur GPS'}}
 async function pushRemote(){
  if(!D.sync||!D.room||!FB_URL.startsWith('https://'))return;
  try{
   syncStatus='Envoi...';
-  const payload={ev:D.ev||[],p:(D.p||[]).map(x=>({...x,pass:x.pass||[]})),chat:Array.isArray(D.chat)?D.chat:[],gps:D.gps||{},updatedAt:Date.now()};
+  const payload={ev:D.ev||[],p:(D.p||[]).map(x=>({...x,pass:x.pass||[]})),chat:Array.isArray(D.chat)?D.chat:[],updatedAt:Date.now()};
   const res=await fetch(`${FB_URL}/rooms/${encodeURIComponent(roomKey())}/state.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!res.ok)throw new Error('HTTP '+res.status);
   lastRemote=JSON.stringify({ev:payload.ev,p:payload.p,updatedAt:payload.updatedAt});
@@ -493,12 +564,12 @@ async function pullRemote(manual=false){
    if((nextReq?.id||null)!==(pendingReq?.id||null)){pendingReq=nextReq;notifChanged=true}
   }else if(pendingReq){pendingReq=null;notifChanged=true}
   const st=room.state||{};
-  const clean={ev:Array.isArray(st.ev)?st.ev:[],p:Array.isArray(st.p)?st.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})):[],gps:st.gps&&typeof st.gps==='object'?st.gps:{},updatedAt:st.updatedAt||0};
+  const clean={ev:Array.isArray(st.ev)?st.ev:[],p:Array.isArray(st.p)?st.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})):[],updatedAt:st.updatedAt||0};
   const chatClean=Array.isArray(st.chat)?st.chat:[];
   const sig=JSON.stringify(clean);
   const cSig=JSON.stringify(chatClean);
   let changed=notifChanged;
-  if(sig!==lastRemote){lastRemote=sig;D.ev=clean.ev;D.p=clean.p;D.gps=clean.gps;changed=true}
+  if(sig!==lastRemote){lastRemote=sig;D.ev=clean.ev;D.p=clean.p;changed=true}
   if(cSig!==lastChatSig){lastChatSig=cSig;D.chat=chatClean;changed=true}
   if(changed){
    try{localStorage.setItem(K,JSON.stringify(D))}catch(_){}
@@ -517,17 +588,17 @@ async function pullPublicCatalog(){
   if(!res.ok)throw new Error('HTTP '+res.status);
   const rooms=await res.json();
   if(!rooms||typeof rooms!=='object')return;
-  const allEv=[],allP=[],allGps={};
-  Object.entries(rooms).forEach(([roomKeyName,room])=>{
-   const st=room?.state||room;const code=roomKeyName.replace(/^racecontrol_room_/,'');
-   if(st&&Array.isArray(st.ev))allEv.push(...st.ev.map(e=>({...e,_roomCode:code})));
-   if(st&&Array.isArray(st.p))allP.push(...st.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[],_roomCode:code})));if(st?.gps)Object.assign(allGps,st.gps);
+  const allEv=[],allP=[];
+  Object.values(rooms).forEach(room=>{
+   const st=room?.state||room;
+   if(st&&Array.isArray(st.ev))allEv.push(...st.ev);
+   if(st&&Array.isArray(st.p))allP.push(...st.p.map(x=>({...x,pass:Array.isArray(x.pass)?x.pass:[]})));
   });
-  const sig=JSON.stringify({ev:allEv,p:allP,gps:allGps});
+  const sig=JSON.stringify({ev:allEv,p:allP});
   if(sig!==lastRemote){
    lastRemote=sig;
    D.ev=allEv;
-   D.p=allP;D.gps=allGps;
+   D.p=allP;
    try{localStorage.setItem(K,JSON.stringify(D))}catch(_){}
    draw();
   }
@@ -539,3 +610,4 @@ setInterval(()=>{if(D.sync&&!document.hidden)pullRemote(false)},1800);
 addEventListener('storage',e=>{if(e.key===K){D=Object.assign(D,JSON.parse(e.newValue));draw()}});
 draw();
 pullRemote(false);
+</script></body></html>
