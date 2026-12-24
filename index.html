@@ -894,5 +894,58 @@ const draw4=draw;draw=function(){draw4();const a=$('#app'),t=a.querySelector('h1
  if(t.textContent==='Participants'&&RE(race))add(btn('Retrait des dossards','pickup()')+regList().map(([k,v])=>`<div class="c">${h(v.first)} ${h(v.last)} <span class="m">${h(v.sex)} · ${h(v.cat)}</span><div class="chips" style="margin:8px 0 0"><button class="on" onclick="answer('${k}',1)">Valider</button><button onclick="answer('${k}',0)">Refuser</button></div></div>`).join(''))};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 draw();
+</script><script>
+// ===== Export VisualResult =====
+let vrFile=null,vrLast='',vrBusy=false;
+function vrHtml(){
+ const table=(titre,tetes,lignes)=>lignes.length?'<h3>'+h(titre)+'</h3><table width="100%" border="1" cellspacing="0" cellpadding="4"><tr bgcolor="#043a5c">'+tetes.map(t=>'<th><font color="#ffffff">'+t+'</font></th>').join('')+'</tr>'+lignes.map((l,i)=>'<tr bgcolor="'+(i%2?'#eef4f8':'#ffffff')+'">'+l.map(c=>'<td>'+h(c)+'</td>').join('')+'</tr>').join('')+'</table>':'';
+ const classement=(titre,l)=>table(titre,['Place','Dossard','Nom','Cat.','Temps','&Eacute;cart'],l.map((p,i)=>[i+1,p.bib,p.first+' '+p.last,p.cat,fmt(time(p)),i?'+'+fmt(time(p)-time(l[0])):'']));
+ const corps=D.ev.map(e=>(e.races||[]).map(r=>{
+  const tous=parts(r.id),arrives=rank(r.id),autres=tous.filter(p=>!arrives.includes(p));
+  return '<h2>'+h(e.name+' - '+r.name)+'</h2>'
+   +(arrives.length?classement('Classement général',arrives):'<p>Aucun arrivé pour le moment.</p>')
+   +[...new Set(arrives.map(p=>p.cat))].map(c=>classement(c,arrives.filter(p=>p.cat===c))).join('')
+   +table('Non classés',['Dossard','Nom','Cat.','Statut'],autres.map(p=>[p.bib,p.first+' '+p.last,p.cat,stat(p)]));
+ }).join('')).join('');
+ const page='<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>Résultats</title></head><body bgcolor="#ffffff" text="#000000"><font face="Arial">'+corps+'</font></body></html>';
+ // accents convertis en entités : lisibles quel que soit le moteur d'affichage
+ return page.replace(/[^\x00-\x7f]/gu,c=>'&#'+c.codePointAt(0)+';');
+}
+async function vrWrite(){
+ if(!vrFile||vrBusy)return;
+ vrBusy=true;
+ try{
+  if(document.hidden)await pullRemote();
+  const html=vrHtml();
+  if(html!==vrLast){
+   const w=await vrFile.createWritable();
+   await w.write(html);await w.close();
+   vrLast=html;
+  }
+ }catch(e){vrFile=null;alert('Mise à jour VisualResult arrêtée : réactivez-la.')}
+ vrBusy=false;
+}
+async function vrStart(){
+ if(!hasPerm('settings'))return alert('Autorisation requise');
+ if(window.showSaveFilePicker){
+  try{
+   vrFile=await showSaveFilePicker({suggestedName:'resultats-visualresult.html',types:[{description:'Page HTML',accept:{'text/html':['.html']}}]});
+   vrLast='';await vrWrite();
+   if(vrFile){draw();alert('Fichier créé. Ouvrez-le dans VisualResult et gardez cette page ouverte.')}
+   return;
+  }catch(e){if(e.name==='AbortError')return;vrFile=null}
+ }
+ // Sans écriture directe (iPhone, aperçu, Firefox) : export ponctuel
+ saveF(new File([vrHtml()],'resultats-visualresult.html',{type:'text/html'}));
+}
+setInterval(vrWrite,5000);
+const drawVR=draw;
+draw=function(){
+ drawVR();
+ const a=document.querySelector('#app'),t=a.querySelector('h1')?.textContent;
+ if(D.role==='o'&&D.orgReady&&(t==='Live'||t==='Settings'))
+  a.insertAdjacentHTML('beforeend','<button style="width:100%;margin-top:10px" onclick="vrStart()">'+(vrFile?'VisualResult : mise à jour active':'VisualResult (résultats HTML)')+'</button>');
+};
+draw();
 </script></body></html>
  
