@@ -835,5 +835,64 @@ const opened=new Set();
 setInterval(()=>{tvDraw();const l=$('#rkl');if(l)l.innerHTML=gpsRank();const r=RE(race)?.r;
  if(D.role==='c'&&sel&&r?.go&&!r.end&&!opened.has(r.id+r.go)&&!$('#md')&&!$('#ask')){opened.add(r.id+r.go);openRank()}},1500);
 save(true);draw();pullRemote();
+</script><script>
+// ===== V3 =====
+const API_KEY=''; // Firebase > Paramètres du projet > Clé API Web
+let U=null,PR={};try{U=JSON.parse(localStorage.rc_user||'null');PR=JSON.parse(localStorage.rc_profile||'{}')}catch(e){}
+const keep=()=>{localStorage.rc_user=JSON.stringify(U);localStorage.rc_profile=JSON.stringify(PR)};
+// Compte facultatif : un numéro devient un identifiant e-mail interne
+const login=v=>{v=v.trim().toLowerCase();if(v.includes('@'))return v;let n=v.replace(/[^\d+]/g,'');if(n[0]==='0')n='+33'+n.slice(1);return n.replace('+','')+'@tel.racecontrol.app'};
+async function token(){if(!U)return null;if(Date.now()<U.exp)return U.id;
+ const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+API_KEY,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(U.ref)});
+ if(!r.ok)throw 0;const j=await r.json();U={uid:U.uid,id:j.id_token,ref:j.refresh_token,exp:Date.now()+3500000};keep();return U.id}
+const userUrl=async()=>`${FB_URL}/users/${U.uid}.json?auth=${await token()}`;
+async function saveProfile(){keep();if(!U)return;try{await fetch(await userUrl(),{method:'PATCH',body:JSON.stringify(PR)})}catch(e){}}
+async function auth(create){
+ if(!API_KEY)return alert('Comptes non configurés : ajoutez la clé API Firebase dans le fichier.');
+ const email=login($('#al').value),password=$('#ap').value;if(!$('#al').value||password.length<6)return alert('Identifiant et mot de passe (6 caractères minimum) requis.');
+ try{const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${create?'signUp':'signInWithPassword'}?key=${API_KEY}`,{method:'POST',body:JSON.stringify({email,password,returnSecureToken:true})});
+  const j=await r.json();if(!r.ok)return alert(create?'Création impossible (compte déjà existant ?)':'Identifiant ou mot de passe incorrect.');
+  U={uid:j.localId,id:j.idToken,ref:j.refreshToken,exp:Date.now()+3500000};
+  const d=await(await fetch(await userUrl())).json()||{};PR={...PR,...d,regs:{...PR.regs,...d.regs},hist:{...PR.hist,...d.hist}};await saveProfile();account()}
+ catch(e){alert('Connexion impossible (réseau).')}}
+function logout(){U=null;PR={};keep();close_();draw()}
+// Profil et statistiques
+function account(){
+ if(!U)return modal(`<h2>Mon compte (facultatif)</h2><input id="al" placeholder="E-mail ou numéro de téléphone" autocomplete="username"><input id="ap" type="password" placeholder="Mot de passe" autocomplete="current-password"><div class="chips"><button class="on" onclick="auth()">Se connecter</button><button onclick="auth(true)">Créer un compte</button></div>`);
+ const l=Object.values(PR.hist||{}).sort((a,b)=>(b.d||'').localeCompare(a.d||'')),f=l.filter(x=>x.t),km_=f.reduce((s,x)=>s+(x.km||0),0),tk=f.filter(x=>x.km).reduce((s,x)=>s+x.t,0),best=f.filter(x=>x.rang).sort((a,b)=>a.rang-b.rang)[0];
+ modal(`<h2>${h((PR.first||'Mon')+' '+(PR.last||'profil'))}</h2><div class="g" style="margin-bottom:10px">${[['Courses',l.length],['Terminées',f.length],['Kilomètres',km_.toFixed(1)],['Vitesse moy.',tk?(km_/tk*36e5).toFixed(1)+' km/h':'—'],['Meilleure place',best?best.rang:'—'],['Temps cumulé',fmt(f.reduce((s,x)=>s+x.t,0))]].map(([a,v])=>`<div class="c">${a}<div class="big" style="font-size:20px">${v}</div></div>`).join('')}</div><div class="list">${l.map(x=>`<div class="row"><div>${h(x.n)}<div class="m">${h(x.d)}${x.rang?' · place '+(+x.rang):''}</div></div><b>${x.t?fmt(x.t):h(x.st)}</b></div>`).join('')||'<p class="m">Aucune course pour l’instant.</p>'}</div><br><button onclick="logout()">Se déconnecter</button> `)}
+function record3(){const p=D.role==='c'&&U&&byId(D.me),x=p&&RE(p.race);if(!x||!(fin(p)||p.dnf||x.r.end))return;
+ const r=x.r,n=rank(p.race).findIndex(a=>a.id===p.id)+1,v={n:x.e.name+', '+r.name,d:x.e.date||'',t:time(p),rang:n||null,km:r.gpx?+cum(r.gpx).pop().toFixed(2):0,st:stat(p)};
+ PR.hist=PR.hist||{};if(JSON.stringify(PR.hist[r.id])!==JSON.stringify(v)){PR.hist[r.id]=v;saveProfile()}}
+setInterval(record3,5000);
+// Inscriptions
+function register(id){const c=(CAT||[]).find(c=>c.r.id===id);if(!c)return;
+ modal(`<h2>Inscription</h2><p class="m">${h(c.e.name)}, ${h(c.r.name)}. Votre nom sera visible dans la liste des coureurs.</p><input id="rf" placeholder="Prénom" value="${h(PR.first)}"><input id="rl" placeholder="Nom" value="${h(PR.last)}"><select id="rs"><option>H</option><option ${PR.sex==='F'?'selected':''}>F</option></select><select id="rc">${catList(c.r).map(x=>`<option>${h(x)}</option>`).join('')}</select><button class="on" style="width:100%" onclick="sendReg('${h(id)}')">M’inscrire</button><br><br>`)}
+async function sendReg(id){const c=CAT.find(c=>c.r.id===id),v={race:id,first:$('#rf').value.trim(),last:$('#rl').value.trim(),sex:$('#rs').value,cat:$('#rc').value};
+ if(!v.first||!v.last)return alert('Prénom et nom requis');if(PR.regs?.[id])return alert('Vous êtes déjà inscrit à cette course.');const pid=uid();
+ try{const r=await fetch(`${base(c.key)}/reg/${pid}.json`,{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw 0}catch(e){return alert('Inscription non envoyée : vérifiez le réseau.')}
+ PR={...PR,first:v.first,last:v.last,sex:v.sex,regs:{...PR.regs,[id]:pid}};saveProfile();close_();alert('Inscription envoyée. L’organisateur doit la valider.')}
+let REG={};
+const net3=netData;netData=d=>{net3(d);const s=JSON.stringify(d.reg||{});if(s!==JSON.stringify(REG)){REG=d.reg||{};softDraw()}};
+const regList=()=>Object.entries(REG).filter(([k,v])=>/^[a-z0-9]+$/.test(k)&&v.race===race);
+async function answer(k,ok){if(!hasPerm('participants'))return alert('Autorisation requise');const v=REG[k];if(!v)return;
+ if(ok&&!byId(k)){const bib=String(Math.max(0,...parts(race).map(p=>+p.bib||0))+1);D.p.push({id:k,race,bib,first:String(v.first).slice(0,40),last:String(v.last).slice(0,40),sex:v.sex==='F'?'F':'H',cat:String(v.cat||'Senior').slice(0,30),wave:1,slot:Math.max(-1,...parts(race).map(p=>p.slot))+1,pass:[]});save()}
+ delete REG[k];draw();fetch(`${base(roomKey())}/reg/${k}.json`,{method:'DELETE'}).catch(()=>{})}
+// Retrait des dossards
+function pickup(){$('#rt')?.remove();const d=document.createElement('div');d.id='rt';d.style='position:fixed;inset:0;z-index:20;background:#000;overflow:auto;padding:calc(env(safe-area-inset-top) + 14px) 16px 40px';
+ const l=parts(race).sort((a,b)=>a.bib-b.bib);
+ d.innerHTML=`<button onclick="this.parentNode.remove()">Fermer</button><h2>Retrait : ${l.filter(p=>p.ret).length} / ${l.length}</h2><input placeholder="Nom ou dossard" oninput="document.querySelectorAll('#rt .row').forEach(e=>e.style.display=e.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')"><div class="list">${l.map(p=>`<div class="row"><div>#${h(p.bib)} ${h(p.first)} ${h(p.last)}</div><button class="${p.ret?'on':''}" onclick="take('${h(p.id)}')">${p.ret?'Retiré':'Remettre'}</button></div>`).join('')}</div>`;
+ document.body.append(d)}
+function take(id){if(!hasPerm('participants'))return alert('Autorisation requise');const p=byId(id);p.ret=p.ret?0:Date.now();save();pickup()}
+// Raccordement à l'interface
+const choose3=chooseRace;chooseRace=id=>{choose3(id);if(PR.regs?.[id]){D.me=PR.regs[id];save(true)}};
+const draw4=draw;draw=function(){draw4();const a=$('#app'),t=a.querySelector('h1');if(!t)return;
+ const add=(html,pos='afterend')=>t.insertAdjacentHTML(pos,html),btn=(n,f)=>`<button style="width:100%;margin-bottom:10px" onclick="${f}">${n}</button>`;
+ if(viewer()&&!sel){const today=new Date().toLocaleDateString('sv');
+  add((CAT||[]).filter(c=>c.e.date>=today&&!c.r.go).map(c=>btn('S’inscrire : '+h(c.e.name)+', '+h(c.r.name),`register('${h(c.r.id)}')`)).join(''))}
+ if(viewer())add(btn(U?'Mon profil et mes statistiques':'Se connecter (facultatif)','account()'));
+ if(t.textContent==='Participants'&&RE(race))add(btn('Retrait des dossards','pickup()')+regList().map(([k,v])=>`<div class="c">${h(v.first)} ${h(v.last)} <span class="m">${h(v.sex)} · ${h(v.cat)}</span><div class="chips" style="margin:8px 0 0"><button class="on" onclick="answer('${k}',1)">Valider</button><button onclick="answer('${k}',0)">Refuser</button></div></div>`).join(''))};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+draw();
 </script></body></html>
  
