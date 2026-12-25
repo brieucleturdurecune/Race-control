@@ -123,3 +123,11 @@ Tester aussi chronométrage, synchronisation hors ligne, GPX, SOS, chat, inscrip
 ## Décision de déploiement
 
 **Ne pas fusionner ni réactiver les règles RTDB sur la seule base de ce document.** Ce fichier consigne l'audit et la cible technique ; il ne prétend pas que la migration du JavaScript ou les tests d'autorisation sont déjà réalisés. Garder le verrouillage d'urgence jusqu'à livraison d'un changement cohérent du code et des règles.
+
+## Verrouillage d'urgence fourni dans le dépôt
+
+Le fichier `database.rules.json` de cette branche contient un verrouillage immédiat : aucune lecture/écriture sur `rooms` (et aucun autre chemin non explicitement autorisé), avec accès privé à `users/{uid}` uniquement pour l'UID authentifié correspondant. Il protège les données en bloquant temporairement les fonctions cloud historiques ; il ne constitue pas encore les règles finales de fonctionnement multi-rôles.
+
+**Action manuelle indispensable :** copier le contenu de `database.rules.json` dans Firebase Console → Realtime Database → Rules, puis publier. Le dépôt GitHub Pages ne peut pas publier les règles Firebase à votre place. Tant que cette action n'est pas faite, si les anciennes règles ouvertes sont toujours actives, les données restent exposées.
+
+**État du code :** `index.html` n'a pas encore été migré vers le nouveau schéma privé/public. Ne pas fusionner cette branche et ne pas réactiver les règles permissives. La remise en service cloud nécessite ensuite la migration complète des appels REST et le jeu de tests décrit ci-dessus.
